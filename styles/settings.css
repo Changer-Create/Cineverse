@@ -611,15 +611,6 @@ dialog.image-crop-dialog::backdrop {
   border-color: rgba(255,127,154,.16);
   background: linear-gradient(160deg,rgba(51,14,32,.42),rgba(11,19,42,.78));
 }
-.settings-footer-note {
-  text-align: center;
-  color: var(--muted);
-  font: italic var(--text-caption) "Songti SC","STSong",serif;
-  padding: 8px 0 0;
-}
-.settings-footer-note span {
-  color: var(--gold);
-}
 body.motion-off::before,body.motion-off .hero::before,body.motion-off .spark {
   animation: none !important;
 }

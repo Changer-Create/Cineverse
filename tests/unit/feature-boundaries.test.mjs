@@ -106,12 +106,12 @@ test('two views with identically named callbacks receive their score once each',
 
 test('legacy entry keeps the public and admin routing gates and loads adapters once', () => {
   const runtime = read('content-center-runtime-v1.js');
-  function loadRuntime(admin, token) {
+  function loadRuntime(admin, token, search = '') {
     const writes = [];
     let redirect;
     const ctx = vm.createContext({
       window: admin ? {} : { CineverseScoreCachePolicy: {}, CineversePublicScoreService: {} },
-      location: { pathname: admin ? '/Cineverse/admin-console.html' : '/Cineverse/index.html',
+      location: { search, pathname: admin ? '/Cineverse/admin-console.html' : '/Cineverse/index.html',
         replace: path => { redirect = path; } },
       sessionStorage: { getItem: () => token },
       document: {
@@ -127,6 +127,9 @@ test('legacy entry keeps the public and admin routing gates and loads adapters o
   }
   const site = loadRuntime(false);
   assert.equal(site.redirect, undefined);
+  assert.doesNotMatch(site.tags,/visual-copy-editor/);
+  assert.match(loadRuntime(false, '', '?x=1&contentEdit=1').tags,/visual-copy-editor\.js\?v=/);
+  assert.doesNotMatch(loadRuntime(false, '', '?contentEdit=10').tags,/visual-copy-editor/);
   assert.match(site.tags, /responsive-ui-v1\.css/);
   assert.doesNotMatch(site.tags, /admin-auth|admin-nav|public-score-service|score-cache-policy/);
   const guest = loadRuntime(true, '');
@@ -136,4 +139,47 @@ test('legacy entry keeps the public and admin routing gates and loads adapters o
   assert.equal(admin.redirect, undefined);
   assert.match(admin.tags, /admin-auth.*score-cache-policy.*public-score-service.*content-center-core.*admin-brand.*admin-nav/);
   assert.doesNotMatch(admin.tags, /responsive-ui-v1\.css/);
+});
+
+test('site copy changes apply once, reset to the real default and leave dynamic controls alone', () => {
+  const events = new Map();
+  const storage = new Map();
+  const window = {
+    addEventListener:(name, fn) => events.set(name, fn),
+    dispatchEvent:event => events.get(event.type)?.(event)
+  };
+  let text = '查看计划 ›', writes = 0;
+  const target = {
+    dataset:{},
+    get textContent() { return text; },
+    set textContent(value) { writes++; text = value; }
+  };
+  const ctx = vm.createContext({
+    window,
+    location:{pathname:'/Cineverse/index.html'},
+    document:{
+      readyState:'loading', addEventListener(){},
+      querySelector:selector => selector.includes('#homeView #plan ') ? target : null
+    },
+    localStorage:{getItem:key=>storage.get(key), setItem:(key,value)=>storage.set(key,value)},
+    CustomEvent:class { constructor(type) { this.type = type; } }
+  });
+  for(const file of ['content-center-core.js','content-schema-extra.js','content-schema-guard.js']){
+    vm.runInContext(read(file),ctx,{filename:file});
+  }
+  const cc = window.MovieCollectionContentCenter;
+  const keys = cc.schema.map(item=>item.key);
+  assert.equal(new Set(keys).size,keys.length);
+  for (const key of ['detail.watch.minutesLabel','settings.footer','detail.back']) assert.ok(!keys.includes(key));
+  assert.ok(keys.includes('match.tab.skipped'));
+  assert.ok(index.includes('>'+text+'</button>'));
+  cc.save({values:{'home.plan.open':'查看本月安排'}});
+  assert.equal(text,'查看本月安排');
+  cc.apply();
+  window.MovieCollectionExtraCopySchema.apply();
+  assert.equal(writes,1);
+  cc.save({values:{}});
+  cc.apply();
+  assert.equal(text,'查看计划 ›');
+  assert.equal(writes,2);
 });

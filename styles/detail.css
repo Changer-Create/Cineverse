@@ -383,9 +383,6 @@
 .detail-watch-grid>.watch-side .watch-stats {
   grid-template-columns: repeat(2,minmax(0,1fr));
 }
-.watch-stat-total-minutes {
-  display: none !important;
-}
 .watch-timeline {
   display: grid;
   gap: 10px;

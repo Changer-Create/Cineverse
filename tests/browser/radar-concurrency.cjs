@@ -69,7 +69,23 @@ async function main() {
   if (!result.home?.radar?.some(r=>r.generated && r.tmdbId >= 81000)) throw new Error('new guest radar batch was not committed');
   if ((await page.locator('#radarPageGrid').innerText()).includes('匹配度')) throw new Error('unexpected match percentage');
   if (result.home.radar.some(r=>r.generated && [81000,81001].includes(r.tmdbId))) throw new Error('watched/ignored movies reappeared');
-  const previous=JSON.stringify(result.home.radar);
+  await page.evaluate(()=>{
+    window.CineverseStateGateway.update(state=>{
+      const samples=[['old-date','往年影片','2009-11-25'],['future-date','未来影片','2099-01-02'],['no-date','尚未定档','']];
+      state.home.radar.push(...samples.map(([id,title,releaseDate])=>({
+        id,title,releaseDate,source:'TMDb 自动雷达',generated:true,pool:'即将上映',
+        discoveredAt:window.CineverseCoreUtils.localToday()
+      })));
+    });
+  });
+  const cards=page.locator('#radarPageGrid article');
+  const old=cards.filter({hasText:'往年影片'});
+  if (!/上映日期未知/.test(await cards.filter({hasText:'尚未定档'}).innerText())) throw new Error('missing date presented as known');
+  if (!/已上映/.test(await old.innerText()) || /近期上映|即将上映/.test(await old.innerText())) throw new Error('catalogue title labelled as a new release');
+  await page.locator('[data-radar-tab=upcoming]').click();
+  if (await cards.filter({hasText:'未来影片'}).count()!==1 || await cards.filter({hasText:/往年影片|尚未定档/}).count())
+    throw new Error('future list must use the date');
+  const previous=await page.evaluate(()=>JSON.stringify(window.CineverseStateGateway.getState().home.radar));
   fail=true;
   await page.click('#radarAutoUpdateBtn');
   await waitForIdle();

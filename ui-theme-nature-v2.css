@@ -422,7 +422,7 @@ body[data-ui-theme="ocean"]{
   .stats-film-row span,.stats-compare,.radar-page-stat span,
   .radar-page-stat small,.radar-result-meta,.radar-score-box span,.radar-reason,
   .radar-empty,.radar-side-copy,.radar-import-help,.tmdb-search-help,
-  .tmdb-search-state,.tmdb-candidate-meta,.storage-stat span,.settings-footer-note,
+  .tmdb-search-state,.tmdb-candidate-meta,.storage-stat span,
   .batch-tmdb-inline-copy,.batch-tmdb-intro,.batch-tmdb-progress-head span,
   .batch-tmdb-stat span,.batch-tmdb-item-head span,.batch-tmdb-candidate-copy span,
   .douban-guide-step p,.guide-screen em,.guide-save>b,.guide-save span,
@@ -488,7 +488,7 @@ body[data-ui-theme="ocean"]{
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
   .spark,.star,.score-match,.recent .r,.lib-rating .score,.detail-stars,
   .watch-rating,.related-score,.stats-summary-card.gold b,.stats-film-row strong,
-  .radar-score-box.match b,.settings-footer-note span,.guide-file
+  .radar-score-box.match b,.guide-file
 ){color:var(--daylight-gold)!important;text-shadow:none}
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
   .score-public,.lib-rating .radar-mark,.status.wait,.status-pill.want,

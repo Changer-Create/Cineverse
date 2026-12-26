@@ -45,6 +45,8 @@ function currentAsset(source, file) {
   assert.ok(source.includes(`${file}?v=${version}"`), `Stale asset: ${file}`);
 }
 currentAsset(index, 'ui-theme-nature-v2.css');
+currentAsset(runtime, 'visual-copy-editor.js');
+currentAsset(readFileSync('visual-copy-editor.js','utf8'), 'visual-copy-editor-core.js');
 const versionedAssets = [
   [index, ['app-router-v1.js','home-plan-full-list-v1.js','home-month-insight-v2.js','app-stats-model-v1.js']],
   [runtime, ['nav-order.js','detail-page-unified-v1.js','radar-experience-v3.js','library-card-system-v2.css',

@@ -2,7 +2,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { extname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const roots = ['index.html', 'admin.html', 'admin-console.html', 'content-center-runtime-v1.js'];
+const roots = ['index.html', 'admin.html', 'admin-console.html', 'visual-copy-editor.js', 'content-center-runtime-v1.js'];
 const retired = [
   'content-center.js', 'cloud-auth.js', 'cloud-auth-redirect-fix.js',
   'cloud-local-edit-baseline-guard-v1.js', 'cloud-local-edit-baseline-guard-v2.js',

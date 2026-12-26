@@ -10,17 +10,17 @@
   <link rel="stylesheet" href="app-shell-v1.css?v=043272cc0e2a">
   <link rel="stylesheet" href="styles/home.css?v=a5aa5be6343a">
   <link rel="stylesheet" href="styles/library.css?v=80591f1fda60">
-  <link rel="stylesheet" href="styles/detail.css?v=0036397fa0b7">
+  <link rel="stylesheet" href="styles/detail.css?v=773332684091">
   <link rel="stylesheet" href="styles/plan.css?v=7210dcc4f9a0">
   <link rel="stylesheet" href="styles/watched.css?v=252e72f45a98">
   <link rel="stylesheet" href="styles/stats.css?v=79302a232b66">
   <link rel="stylesheet" href="styles/radar.css?v=945db58c0b97">
-  <link rel="stylesheet" href="styles/settings.css?v=86ec857d8e59">
+  <link rel="stylesheet" href="styles/settings.css?v=4cbf7ab799b3">
   <link rel="stylesheet" href="styles/matching.css?v=9310332a4e25">
   <link rel="stylesheet" href="styles/imports.css?v=96cb178e6d25">
   <link rel="stylesheet" href="styles/media.css?v=4c147166ee38">
   <link rel="stylesheet" href="styles/quotes.css?v=82f07188b2cc">
-  <link rel="stylesheet" href="ui-theme-nature-v2.css?v=e1b7a5e45e89">
+  <link rel="stylesheet" href="ui-theme-nature-v2.css?v=0c29e13beeee">
 </head>
 <body>
 <div class="theme-backdrop" aria-hidden="true"></div>
@@ -142,7 +142,7 @@
             <div class="filter-cell"><label>状态</label><input id="libStatus" data-manual-list="libStatusOptions" placeholder="选择状态"><datalist id="libStatusOptions"><option value="想看"></option><option value="看过"></option><option value="在看"></option><option value="未看"></option><option value="本月计划"></option></datalist></div>
             <div class="filter-cell"><label>评分</label><div class="rating-filter-row"><select id="libRatingOp"><option value="all">全部</option><option value="gte">≥</option><option value="lte">≤</option><option value="eq">=</option><option value="gt">&gt;</option><option value="lt">&lt;</option><option value="unrated">未评分</option></select><input id="libRatingScore" type="number" data-manual-list="libRatingScoreOptions" min="0" max="10" step="0.1" placeholder="0–10" disabled><datalist id="libRatingScoreOptions"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option></datalist></div></div>
             <div class="filter-cell"><label>标签</label><input id="libTag" data-manual-list="libTagOptions" placeholder="全部 / 输入标签"><datalist id="libTagOptions"></datalist><button class="exclude-toggle" data-exclude="tag">包含</button></div>
-            <div class="filter-cell"><label>月度计划</label><input id="libPlan" data-manual-list="libPlanOptions" placeholder="全部 / 输入月份"><datalist id="libPlanOptions"></datalist><button class="exclude-toggle" data-exclude="plan">包含</button></div>
+            <div class="filter-cell"><label for="libPlan">观影计划</label><input id="libPlan" data-manual-list="libPlanOptions" placeholder="全部 / 输入月份"><datalist id="libPlanOptions"></datalist><button class="exclude-toggle" data-exclude="plan">包含</button></div>
             <div class="filter-cell"><label>排序</label><input id="libSort" data-manual-list="libSortOptions" value="最近更新" placeholder="输入排序方式"><datalist id="libSortOptions"><option value="最近更新"></option><option value="评分从高到低"></option><option value="年份降序"></option><option value="年份升序"></option><option value="片名 A-Z"></option><option value="时长从长到短"></option></datalist></div>
           </div>
           <div class="library-toolbar">
@@ -364,7 +364,7 @@
           </div>
           <aside class="detail-side">
             <div class="detail-side-card"><div class="detail-score-label">我的评分</div><div class="detail-score"><span id="detailRating">—</span><small>/10</small></div><div class="detail-stars" id="detailStars">☆☆☆☆☆</div><div class="detail-side-meta"><span id="detailLastWatch">尚未记录观看日期</span><span id="detailPlanMeta">未加入月度计划</span></div></div>
-            <div class="detail-side-card detail-public-card"><div class="detail-score-label">大众口碑</div><div class="detail-score"><span id="detailPublicScore">—</span><small>/10</small></div><div class="detail-stars" id="detailPublicStars">☆☆☆☆☆</div><div class="detail-public-source">TMDb 用户评分</div><span class="hidden" id="detailRadarBadge"></span><b class="hidden" id="detailRadarDate"></b><div class="hidden" id="detailRadarReason"></div></div>
+            <div class="detail-side-card detail-public-card"><div class="detail-score-label">公众口碑</div><div class="detail-score"><span id="detailPublicScore">—</span><small>/10</small></div><div class="detail-stars" id="detailPublicStars">☆☆☆☆☆</div><div class="detail-public-source">TMDb 用户评分</div><span class="hidden" id="detailRadarBadge"></span><b class="hidden" id="detailRadarDate"></b><div class="hidden" id="detailRadarReason"></div></div>
           </aside>
         </section>
 
@@ -373,7 +373,7 @@
           <div class="detail-watch-grid">
             <div class="watch-timeline detail-watch-primary" id="detailWatchList"></div>
             <div class="watch-side">
-              <div class="watch-stats"><div class="watch-stat"><b id="detailWatchCount">0</b><span>观看次数</span></div><div class="watch-stat"><b id="detailFirstWatch">—</b><span>首次观看</span></div><div class="watch-stat watch-stat-total-minutes"><b id="detailTotalMinutes">0</b><span>累计分钟</span></div></div>
+              <div class="watch-stats"><div class="watch-stat"><b id="detailWatchCount">0</b><span>观看次数</span></div><div class="watch-stat"><b id="detailFirstWatch">—</b><span>首次观看</span></div></div>
               <div class="rating-trend"><h4>评分变化</h4><p class="pan-hint" id="trendPanHint" hidden>左右滑动或按方向键查看全部评分</p><div class="trend-bars" id="detailTrend" data-pan-hint="trendPanHint" role="region" aria-label="历次评分，按观看时间排序"></div></div>
             </div>
             <section class="detail-subcard detail-related-block"><h3>该作品相关</h3><div class="related-grid" id="detailRelated"></div></section>
@@ -391,10 +391,10 @@
             <div class="plan-month-nav"><button id="planPrevMonth" aria-label="上个月" title="上个月">‹</button><div class="plan-month-label" id="planPageMonthLabel">本月</div><button id="planNextMonth" aria-label="下个月" title="下个月">›</button><button id="planToday">回到本月</button><button class="plan-add-btn" id="planAddMovie">＋ 安排影视</button></div>
           </div>
           <div class="plan-page-stats">
-            <div class="plan-page-stat"><span>本月计划</span><b id="planPageTotal">0</b><small>进入本月轨道的电影</small></div>
-            <div class="plan-page-stat"><span>已完成计划</span><b id="planPageDone">0</b><small>完成的观影约定</small></div>
+            <div class="plan-page-stat"><span>本月计划</span><b id="planPageTotal">0</b><small>含电影与剧集</small></div>
+            <div class="plan-page-stat"><span>已完成计划</span><b id="planPageDone">0</b><small>含手动完成</small></div>
             <div class="plan-page-stat"><span>完成率</span><b id="planPagePercent">0%</b></div>
-            <div class="plan-page-stat"><span>计划时长</span><div class="plan-duration"><b id="planPageMinutes">0</b> 分钟</div></div>
+            <div class="plan-page-stat"><span>电影计划时长</span><div class="plan-duration"><b id="planPageMinutes">0</b> 分钟</div></div>
           </div>
         </section>
         <section class="plan-toolbar">
@@ -557,7 +557,6 @@
             </section>
           </div>
         </div>
-        <div class="settings-footer-note">愿每一部作品，都在你的星图里留下属于自己的光。 <span>✦</span></div>
       </div>
     </section>
 
@@ -735,13 +734,13 @@
 <script src="features/bulk.js?v=70bf9da67662"></script>
 <script src="features/plan.js?v=d75fae747bc3"></script>
 <script src="features/stats.js?v=8a7c8f9c5f07"></script>
-<script src="features/detail.js?v=207cd67b870f"></script>
+<script src="features/detail.js?v=684821330568"></script>
 <script src="features/watched.js?v=70cab4cb3c8f"></script>
-<script src="features/radar.js?v=b0455f09df0b"></script>
+<script src="features/radar.js?v=59c9c397ed56"></script>
 <script src="features/home.js?v=ab644d93fc27"></script>
 <script src="features/settings.js?v=a8fcbdf30029"></script>
 <script src="features/imports.js?v=46b21e899e65"></script>
 <script src="app-main-v1.js?v=34f54a6fba26"></script>
-<script src="content-center-runtime-v1.js?v=522179fb470b"></script>
+<script src="content-center-runtime-v1.js?v=19bb536f2184"></script>
 </body>
 </html>

@@ -106,6 +106,9 @@ async function main(){
  await page.waitForTimeout(1000);
  check('external score and enrichment share request',report.requests.filter(x=>x.path==='/movie/78').length===1);
  check('external detail ignores old in-flight response',await page.locator('#detailTmdb').textContent()==='78' && await page.locator('#detailPublicScore').textContent()==='7.9');
+ check('external preview excludes personal placeholders and disabled controls',
+   await page.locator('#detailView .detail-section, #detailEditBtn, #detailFavorite, #detailRating').evaluateAll(
+     nodes=>nodes.length===4 && nodes.every(el=>!el.getClientRects().length)));
  check('external preview has four full stars at 7.9',await page.locator('#detailPublicStars').textContent()==='★★★★☆');
  await search();await page.locator('#globalTmdbSearchDrop .cv-global-search-result').nth(0).click();
  await page.waitForTimeout(800);
@@ -120,6 +123,8 @@ async function main(){
    window.oldScorePending=window.CineversePublicScoreService.refresh(movie);
  });
  await page.locator('#recentGrid [data-open-detail="cold"]').click();
+ check('personal actions and watch history return on local titles',
+   await page.locator('#detailEditBtn').isVisible() && await page.locator('#detailWatchList').isVisible());
  await page.locator('#detailEditBtn').click();
  // The readonly field is normally populated by the TMDb picker; exercise its save boundary.
  await page.locator('#movieExtras summary').click();

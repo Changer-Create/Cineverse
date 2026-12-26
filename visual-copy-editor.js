@@ -37,7 +37,7 @@
     .then(({ok,data})=>{
       if(!ok||!data?.valid)throw new Error('invalid');
       const script=document.createElement('script');
-      script.src='visual-copy-editor-core.js?v=20261001-readability-r2';
+      script.src="visual-copy-editor-core.js?v=8ea5afe7908b";
       script.dataset.visualCopyEditorCore='1';
       document.head.appendChild(script);
     })

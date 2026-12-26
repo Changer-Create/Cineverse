@@ -41,7 +41,6 @@ CineverseFeatures.detail = function createDetail(
     'detailWatchList',
     'detailWatchCount',
     'detailFirstWatch',
-    'detailTotalMinutes',
     'detailTrend',
     'detailRelated',
     'detailPlanTitle',
@@ -181,12 +180,11 @@ CineverseFeatures.detail = function createDetail(
     els.detailTags.innerHTML = (personal.tags || []).length
       ? (personal.tags || []).map(t => `<span>${esc(t)}</span>`).join('')
       : '';
-    els.detailRating.textContent = personal.rating != null ? personal.rating.toFixed(1) : '—';
-    els.detailStars.textContent =
-      personal.rating == null
-        ? '☆☆☆☆☆'
-        : '★★★★★'.slice(0, Math.max(1, Math.round(personal.rating / 2))) +
-          '☆☆☆☆☆'.slice(Math.max(1, Math.round(personal.rating / 2)));
+    const rating = window.CineverseDomain.personalScore(personal.rating);
+    els.detailRating.textContent = rating == null ? '未评分' : rating.toFixed(1);
+    els.detailRating.closest('.detail-score').classList.toggle('unrated',rating == null);
+    els.detailStars.hidden = rating == null;
+    els.detailStars.textContent = window.CineverseDetail.stars(rating);
     const latest = window.CineverseDomain.latestSession(m);
     els.detailLastWatch.textContent = latest?.date
       ? `最近观看：${formatDate(latest.date)}`
@@ -195,12 +193,14 @@ CineverseFeatures.detail = function createDetail(
       ? `${currentPlan.plannedDate || currentPlan.month} · ${currentPlan.status === 'completed' ? '已完成' : currentPlan.status === 'deferred' ? '延期' : '计划中'}`
       : '未加入观影计划';
     const publicScore = publicScoreFor(m);
-    els.detailRadarBadge.textContent = '大众口碑';
+    els.detailRadarBadge.textContent = '公众口碑';
     els.detailRadarDate.textContent = '';
     window.CineverseDetail.renderScore(publicScore, publicDisplay(m));
     els.detailRadarReason.textContent = '';
     renderWatchHistory(m, history);
     renderRelated(m);
+    els.detailWatchList.closest('.detail-section').hidden = !history.length &&
+      els.detailRelated.closest('.detail-related-block').hidden;
     refreshPublicScore(m, renderDetail);
   }
   function watchNote(note) {
@@ -211,17 +211,15 @@ CineverseFeatures.detail = function createDetail(
   }
   function renderWatchHistory(m, history) {
     els.detailWatchList.innerHTML = '';
-    if (!history.length) {
-      els.detailWatchList.innerHTML =
-        '<div class="watch-empty">还没有观影记录。看完之后，把这一晚留在这里。</div>';
-    } else
-      history.forEach((w, i) => {
-        const seasonMark = isSeasonSourceWatch(m, w),
-          el = document.createElement('div');
-        el.className = 'watch-entry';
-        el.innerHTML = `<div class="watch-date">${esc(w.date ? formatDate(w.date) : '日期不详')}</div><div><div class="watch-rating">${w.rating != null ? '★ ' + Number(w.rating).toFixed(1) : '未评分'}${seasonMark ? ` · 第 ${Number(w.sourceSeason)} 季` : ''}</div><div class="watch-copy">${seasonMark ? '豆瓣分季标记' : esc(w.venue || '未记录观影场景')}${watchNote(w.note)}</div></div><button title="删除这条记录" data-delete-watch="${i}">×</button>`;
-        els.detailWatchList.appendChild(el);
-      });
+    const section = els.detailWatchList.closest('.detail-section');
+    section.classList.toggle('no-history', !history.length);
+    history.forEach((w, i) => {
+      const seasonMark = isSeasonSourceWatch(m, w),
+        el = document.createElement('div');
+      el.className = 'watch-entry';
+      el.innerHTML = `<div class="watch-date">${esc(w.date ? formatDate(w.date) : '日期不详')}</div><div><div class="watch-rating">${w.rating != null ? '★ ' + Number(w.rating).toFixed(1) : '未评分'}${seasonMark ? ` · 第 ${Number(w.sourceSeason)} 季` : ''}</div><div class="watch-copy">${seasonMark ? '豆瓣分季标记' : esc(w.venue || '未记录观影场景')}${watchNote(w.note)}</div></div><button title="删除这条记录" data-delete-watch="${i}">×</button>`;
+      els.detailWatchList.appendChild(el);
+    });
     const sessions = history.filter(w => !isSeasonSourceWatch(m, w)),
       seasonMarks = history.filter(w => isSeasonSourceWatch(m, w));
     els.detailWatchCount.textContent =
@@ -230,12 +228,11 @@ CineverseFeatures.detail = function createDetail(
       .filter(w => w.date)
       .sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
     els.detailFirstWatch.textContent = asc[0]?.date ? String(asc[0].date).slice(0, 10) : '—';
-    els.detailTotalMinutes.textContent = m.mediaType === 'tv' ? '—' : (m.info.runtime || 0) * sessions.length;
     const ratings = sessions
       .filter(w=>w.date)
       .slice()
       .reverse()
-      .map(x => x.rating)
+      .map(x => window.CineverseDomain.personalScore(x.rating))
       .filter(x => x != null);
     els.detailTrend.closest('.rating-trend').hidden = ratings.length < 2;
     els.detailTrend.innerHTML = ratings.length
@@ -269,7 +266,7 @@ CineverseFeatures.detail = function createDetail(
               `<article class="related-card" tabindex="0" role="button" data-related-id="${escAttr(x.id)}"><div class="related-poster">${x.info.posterUrl ? `<img src="${escAttr(x.info.posterUrl)}" alt="${escAttr(x.info.title)} 海报" loading="lazy">` : ''}</div><div class="related-body"><div class="related-title">${esc(x.info.title)}</div><div class="related-meta">${x.info.year || '年份未知'} · ${esc(x.info.directors?.some(d => dirs.has(d)) ? '同主创 · ' + x.info.directors.find(d => dirs.has(d)) : '同标签 · ' + (x.personal?.tags || []).find(t => tags.has(t)))}</div><div class="related-score">${x.personal?.rating != null ? '★ ' + x.personal.rating.toFixed(1) : '未评分'}</div></div></article>`
           )
           .join('')
-      : '<div class="watch-empty" style="grid-column:1/-1">暂无足够的关联收藏</div>';
+      : '';
   }
   function toggleDetailPlan(date = '', draft = null) {
     const m = draft || currentDetailMovie();
