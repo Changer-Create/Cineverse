@@ -95,7 +95,7 @@ for (const [file, source] of [
 }
 
 const appMain = readFileSync('app-main-v1.js', 'utf8');
-assert.match(appMain, /window\.CineverseStateGateway=stateGateway/);
+assert.match(appMain, /window\.CineverseStateGateway\s*=\s*stateGateway/);
 assert.match(appMain, /stateGateway\.subscribe\(/);
 
 console.log('State Gateway tests passed.');

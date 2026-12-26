@@ -1,28 +1,18 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
-const { chromium } = require('playwright');
+const { startSite, launchBrowser } = require('./site.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
-const BASE = 'http://127.0.0.1:8765';
 const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/app-state-v2.json'), 'utf8'));
 let server;
 let browser;
 let releaseRequests;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function waitForServer() {
-  for (let i = 0; i < 40; i += 1) {
-    try { if ((await fetch(`${BASE}/index.html`)).ok) return; } catch {}
-    await wait(250);
-  }
-  throw new Error('local server did not become ready');
-}
 
 async function main() {
-  server = spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
-  await waitForServer();
-  browser = await chromium.launch({ headless: true });
+  server = await startSite();
+  browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Shanghai', serviceWorkers: 'block' });
   const page = await context.newPage();
   let pending = 0;
@@ -35,7 +25,7 @@ async function main() {
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, genres: [] }) });
   });
   await page.route('**/rest/v1/global_site_config**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
-  await page.goto(`${BASE}/index.html#radar`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${server.base}/index.html#radar`, { waitUntil: 'domcontentloaded' });
   await page.evaluate(state => {
     localStorage.clear();
     localStorage.setItem('movie-collection-v2', JSON.stringify(state));
@@ -68,4 +58,4 @@ async function main() {
 }
 
 main().catch(error => { console.error(error.stack || error); process.exitCode = 1; })
-  .finally(async () => { try { await browser?.close(); } catch {} try { server?.kill('SIGTERM'); } catch {} });
+  .finally(async () => { try { await browser?.close(); } catch {} await server?.close(); });

@@ -1,0 +1,88 @@
+/* Local verified quote engine */
+.sidebar-quote {
+  cursor: default;
+}
+.sidebar-quote .quote-text {
+  margin: 46px 0 0;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  position: relative;
+  min-height: 68px;
+}
+.sidebar-quote .quote-credit {
+  display: block;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+}
+.sidebar-quote .quote-actions {
+  position: relative;
+  display: flex;
+  gap: 7px;
+  margin-top: 12px;
+}
+.sidebar-quote .quote-action {
+  border: 1px solid rgba(151,164,203,.2);
+  background: rgba(8,17,38,.42);
+  color: #9ba7c8;
+  border-radius: 9px;
+  padding: 5px 8px;
+  font-size: var(--text-control);
+  cursor: pointer;
+}
+.sidebar-quote .quote-action:hover {
+  color: #f1e8d2;
+  border-color: rgba(245,198,108,.38);
+  background: rgba(245,198,108,.07);
+}
+.sidebar-quote .quote-source-hint {
+  font-size: var(--text-caption);
+  color: var(--muted);
+  margin-top: 7px;
+  position: relative;
+}
+.quote-source-body {
+  display: grid;
+  gap: 14px;
+}
+.quote-source-line {
+  font-family: "Songti SC","STSong",serif;
+  font-size: var(--text-caption);
+  line-height: var(--leading-caption);
+  color: var(--muted);
+  padding: 16px;
+  border-radius: 14px;
+  background: linear-gradient(135deg,rgba(159,124,255,.09),rgba(245,198,108,.05));
+  border: 1px solid rgba(159,124,255,.14);
+}
+.quote-source-credit {
+  font-size: var(--text-caption);
+  color: var(--muted);
+  margin-top: 8px;
+}
+.quote-source-meta {
+  display: grid;
+  grid-template-columns: 120px 1fr;
+  gap: 8px 14px;
+  font-size: var(--text-caption);
+  color: var(--muted);
+}
+.quote-source-meta b {
+  color: #d9e0f3;
+  font-weight: 600;
+}
+.quote-source-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #e8c776;
+  text-decoration: none;
+  border-bottom: 1px dashed rgba(232,199,118,.35);
+  width: max-content;
+  max-width: 100%;
+}
+.quote-source-link:hover {
+  color: #ffe2a0;
+}

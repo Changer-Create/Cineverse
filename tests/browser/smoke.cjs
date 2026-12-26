@@ -1,10 +1,8 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { spawn } = require('node:child_process');
-const { chromium } = require('playwright');
+const { startSite, launchBrowser } = require('./site.cjs');
 
 const ROOT = path.resolve(__dirname, '../..');
-const BASE = 'http://127.0.0.1:8765';
 const ARTIFACTS = path.join(ROOT, 'browser-artifacts');
 const fixture = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/app-state-v2.json'), 'utf8'));
 const report = { commit: process.env.GITHUB_SHA || '', browser: '', viewport: {}, pageErrors: [], consoleErrors: [], localHttpErrors: [], checks: [] };
@@ -28,26 +26,11 @@ function fixedDateInitScript() {
   })();`;
 }
 
-async function waitForServer() {
-  for (let attempt = 0; attempt < 40; attempt += 1) {
-    try {
-      const response = await fetch(`${BASE}/index.html`);
-      if (response.ok) return;
-    } catch {}
-    await new Promise(resolve => setTimeout(resolve, 250));
-  }
-  throw new Error('local server did not become ready on 127.0.0.1:8765');
-}
-
 async function main() {
   fs.mkdirSync(ARTIFACTS, { recursive: true });
-  server = spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] });
   const serverLog = [];
-  server.stdout.on('data', chunk => serverLog.push(String(chunk)));
-  server.stderr.on('data', chunk => serverLog.push(String(chunk)));
-  await waitForServer();
-
-  browser = await chromium.launch({ headless: true });
+  server = await startSite(line => serverLog.push(line));
+  browser = await launchBrowser();
   report.browser = browser.version();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Shanghai', serviceWorkers: 'block' });
   report.viewport = { width: 1440, height: 900 };
@@ -60,7 +43,7 @@ async function main() {
   page.on('response', response => {
     try {
       const url = new URL(response.url());
-      if (url.origin === BASE && response.status() >= 400 && url.pathname !== '/favicon.ico') {
+      if (url.origin === server.base && response.status() >= 400 && url.pathname !== '/favicon.ico') {
         report.localHttpErrors.push(`${response.status()} ${url.pathname}`);
       }
     } catch {}
@@ -73,7 +56,7 @@ async function main() {
   });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    if (url.origin === BASE) return route.continue();
+    if (url.origin === server.base) return route.continue();
     if (route.request().resourceType()==='image') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"/>'});
     return route.fulfill({status:200,contentType:'application/json',body:'[]'});
   });
@@ -88,7 +71,7 @@ async function main() {
   });
   await page.route('**/rest/v1/global_site_config**', route => route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }));
 
-  await page.goto(`${BASE}/index.html#home`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${server.base}/index.html#home`, { waitUntil: 'domcontentloaded' });
   await page.evaluate(state => {
     localStorage.clear();
     localStorage.setItem('movie-collection-v2', JSON.stringify(state));
@@ -108,7 +91,7 @@ async function main() {
   check('recent view shows cached public score', recentText.includes('★ 8.6'), recentText);
   check('recent view shows a truthful missing public score state', /暂无评分|未关联 TMDb|暂未获取/.test(recentText), recentText);
 
-  await page.goto(`${BASE}/index.html#settings`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${server.base}/index.html#settings`, { waitUntil: 'domcontentloaded' });
   for (const theme of ['nebula', 'forest', 'snow', 'ocean']) {
     await page.locator(`[data-theme-preset="${theme}"]`).click();
     check(`theme ${theme} applies immediately`, await page.evaluate(value => document.body.dataset.uiTheme === (value === 'nebula' ? 'star' : value), theme));
@@ -126,7 +109,7 @@ async function main() {
   }
 
   await page.setViewportSize({ width: 1024, height: 768 });
-  await page.goto(`${BASE}/index.html#plan`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${server.base}/index.html#plan`, { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(500);
   const calendar = page.locator('#planCalendar');
   const calendarMetrics = await calendar.evaluate(node => ({ clientHeight: node.clientHeight, scrollHeight: node.scrollHeight, rows: node.querySelectorAll('.plan-day').length }));
@@ -144,7 +127,7 @@ async function main() {
 
   for (const viewport of [{ width: 1024, height: 768 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
-    await page.goto(`${BASE}/index.html#library`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${server.base}/index.html#library`, { waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(350);
     if (viewport.width === 1024) {
       await page.locator('#favoriteFilterBtn').click();
@@ -157,10 +140,11 @@ async function main() {
   }
 
   await require('./responsive-checks.cjs')({page,check,fixture});
+  await require('./feature-flow.cjs')({page,check,fixture});
   check('no uncaught errors after navigation', report.pageErrors.length===0, report.pageErrors.join('\n'));
   check('no missing local resources after navigation', report.localHttpErrors.length===0, report.localHttpErrors.join('\n'));
   await page.setViewportSize({width:1440,height:900});
-  await page.goto(`${BASE}/index.html#home`);
+  await page.goto(`${server.base}/index.html#home`);
   await page.screenshot({ path: path.join(ARTIFACTS, 'home-1440.png'), fullPage: false });
   fs.writeFileSync(path.join(ARTIFACTS, 'server.log'), serverLog.join(''));
   fs.writeFileSync(path.join(ARTIFACTS, 'report.json'), JSON.stringify(report, null, 2));
@@ -175,5 +159,5 @@ main().catch(error => {
   process.exitCode = 1;
 }).finally(async () => {
   try { await browser?.close(); } catch {}
-  try { server?.kill('SIGTERM'); } catch {}
+  await server?.close();
 });

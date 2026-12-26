@@ -7,7 +7,7 @@ const css=readFileSync('library-card-system-v2.css','utf8');
 assert.doesNotMatch(cards,/style\.textContent/);
 assert.doesNotMatch(cards,/function decorateActions/);
 assert.doesNotMatch(cards,/proxy\.hidden/);
-assert.match(main,/data-library-delete/);
+assert.match(readFileSync('features/library.js', 'utf8'), /data-library-delete/);
 assert.match(main,/CineverseLibraryActions\.openWatch/);
 assert.match(runtime,/library-card-system-v2\.css\?v=20261226-cross-device/);
 assert.match(runtime,/library-card-system-v1\.js\?v=20261001-scroll/);

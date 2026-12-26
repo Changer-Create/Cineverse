@@ -1,0 +1,65 @@
+/* ===== 影视作品级管理 ===== */
+.media-type-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: var(--text-caption);
+  border: 1px solid rgba(255,255,255,.11);
+  background: rgba(255,255,255,.04);
+  color: var(--muted);
+  margin-right: 5px;
+}
+.media-type-pill.tv {
+  color: #a9d6ff;
+  border-color: rgba(103,176,255,.22);
+  background: rgba(65,132,210,.08);
+}
+.media-type-pill.movie {
+  color: #f0d598;
+  border-color: rgba(235,191,91,.2);
+  background: rgba(210,151,58,.07);
+}
+.media-type-pill.unknown {
+  color: #b6adc9;
+}
+.status-pill.watching {
+  color: #9ed5ff;
+  background: rgba(65,139,213,.14);
+}
+.status-pill.paused {
+  color: #d3baff;
+  background: rgba(141,96,211,.13);
+}
+.status-pill.dropped {
+  color: #c2c6d0;
+  background: rgba(127,137,158,.12);
+}
+.tmdb-kind {
+  display: inline-block;
+  padding: 2px 5px;
+  border-radius: 999px;
+  margin-right: 5px;
+  font-size: var(--text-body);
+  border: 1px solid rgba(255,255,255,.12);
+  color: #aab6d1;
+}
+.tmdb-kind.tv {
+  color: #a9d6ff;
+}
+.tmdb-kind.movie {
+  color: #efd08c;
+}
+.mini-poster,.related-poster,.plan-list-poster {
+  overflow: hidden;
+}
+.mini-poster img,.related-poster img,.plan-list-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.radar-hero-actions button:disabled,.match-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}

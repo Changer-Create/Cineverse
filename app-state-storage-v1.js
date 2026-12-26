@@ -6,10 +6,16 @@
   const LEGACY_KEY = 'movie-collection-state-v1';
   const { DEFAULT_SETTINGS, EMPTY_HOME } = window.CineverseAppConstants;
   const { uid, safeJSON, splitList } = window.CineverseCoreUtils;
-  const EMPTY_MATCH_CENTER = Object.freeze({
-    lastScanAt:'', lastTotal:0, lastAuto:0, lastManual:0,
-    rows:[], resumeIds:[], paused:false
-  });
+  function normalizeMatchCenter(value) {
+    // Each restore owns its arrays, including when the old backup has no matching data.
+    const center = {
+      lastScanAt:'', lastTotal:0, lastAuto:0, lastManual:0,
+      rows:[], resumeIds:[], paused:false, ...value
+    };
+    center.rows = Array.isArray(center.rows) ? [...center.rows] : [];
+    center.resumeIds = Array.isArray(center.resumeIds) ? [...center.resumeIds] : [];
+    return center;
+  }
 
   function normalizeSettings(value) {
     const settings = { ...DEFAULT_SETTINGS, ...(value || {}) };
@@ -80,15 +86,12 @@
   }
 
   function normalizeState(candidate = {}) {
-    const matchCenter = { ...EMPTY_MATCH_CENTER, ...(candidate.tmdbMatchCenter || {}) };
-    matchCenter.rows = Array.isArray(matchCenter.rows) ? matchCenter.rows : [];
-    matchCenter.resumeIds = Array.isArray(matchCenter.resumeIds) ? matchCenter.resumeIds : [];
     return {
       ...candidate,
       movies:(candidate.movies || []).map(normalizeMovie),
       settings:normalizeSettings(candidate.settings),
       home:{ ...structuredClone(EMPTY_HOME), ...(candidate.home || {}) },
-      tmdbMatchCenter:matchCenter
+      tmdbMatchCenter:normalizeMatchCenter(candidate.tmdbMatchCenter)
     };
   }
 
@@ -250,6 +253,6 @@
 
   window.CineverseState = Object.freeze({
     keys:Object.freeze({ app:V2_KEY, legacy:LEGACY_KEY }),
-    normalizeSettings, normalizeMovie, normalizeState, load, persist, restore, backup, createStore, createGateway, createActions
+    normalizeSettings, normalizeMovie, normalizeMatchCenter, normalizeState, load, persist, restore, backup, createStore, createGateway, createActions
   });
 })();

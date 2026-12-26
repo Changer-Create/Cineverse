@@ -1,9 +1,9 @@
 const assert=require('node:assert/strict');
-const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),http=require('node:http');
+const fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
-const {chromium}=require('playwright');
+const {startSite,launchBrowser}=require('./site.cjs');
 const ROOT=path.resolve(__dirname,'../..');
-const OUT=process.env.SCORE_ARTIFACTS || path.join(os.tmpdir(),'cineverse-public-score');
+const OUT=process.env.SCORE_ARTIFACTS || path.join(ROOT,'browser-artifacts','public-score');
 const BASE_REF=process.env.SCORE_BASELINE_REF;
 const fixture=JSON.parse(fs.readFileSync(path.join(ROOT,'tests/fixtures/app-state-v2.json'),'utf8'));
 const template=fixture.movies[0];
@@ -22,20 +22,10 @@ let reassociating=false, releaseOldScore, releaseNewScore;
 function check(name,value){report.checks.push({name,passed:Boolean(value)});assert.ok(value,name);}
 async function main(){
  fs.mkdirSync(OUT,{recursive:true});
- server=http.createServer((req,res)=>{
-  const name=decodeURIComponent(new URL(req.url,'http://local').pathname).slice(1)||'index.html';
-  const file=path.resolve(ROOT,name);
-  if(!file.startsWith(ROOT+path.sep)){res.writeHead(403).end();return;}
-  try {
-   const data=fs.readFileSync(file);const ext=path.extname(file);
-   res.setHeader('Content-Type',({'.js':'text/javascript','.css':'text/css','.html':'text/html','.json':'application/json'})[ext]||'application/octet-stream');
-   res.end(data);
-  }catch{res.writeHead(404).end();}
- });
- await new Promise(r=>server.listen(0,'127.0.0.1',r));
- const base='http://127.0.0.1:'+server.address().port;
+ server=await startSite();
+ const {base}=server;
  report.url=base+'/index.html#home';
- browser=await chromium.launch({headless:true,...(process.env.PLAYWRIGHT_CHANNEL?{channel:process.env.PLAYWRIGHT_CHANNEL}:{})});
+ browser=await launchBrowser();
  const context=await browser.newContext({viewport:{width:1440,height:1000},timezoneId:'Asia/Shanghai',serviceWorkers:'block'});
  await context.addInitScript(({seed,cache})=>{
   if(!sessionStorage.getItem('score-seeded')){
@@ -166,7 +156,7 @@ async function main(){
  }
 }
 main().catch(e=>{report.failure=e.stack;process.exitCode=1;}).finally(async()=>{
- if(browser)await browser.close();if(server)server.close();
+ try { await browser?.close(); } finally { await server?.close(); }
  fs.mkdirSync(OUT,{recursive:true});fs.writeFileSync(path.join(OUT,BASE_REF?'baseline.json':'result.json'),JSON.stringify(report,null,2));
  console.log(JSON.stringify(report,null,2));
 });
