@@ -123,8 +123,11 @@ async function main(){
    window.oldScorePending=window.CineversePublicScoreService.refresh(movie);
  });
  await page.locator('#recentGrid [data-open-detail="cold"]').click();
+ // The local detail router renders after hashchange, which can run after click() resolves.
+ await page.locator('#detailTitle').filter({hasText:'冷启动有效评分'}).waitFor({state:'visible'});
  check('personal actions and watch history return on local titles',
-   await page.locator('#detailEditBtn').isVisible() && await page.locator('#detailWatchList').isVisible());
+   await page.locator('#detailEditBtn').isVisible() && await page.locator('#detailFavorite').isEnabled() &&
+   await page.locator('#detailWatchList .watch-entry').filter({hasText:'保留观影记录'}).isVisible());
  await page.locator('#detailEditBtn').click();
  // The readonly field is normally populated by the TMDb picker; exercise its save boundary.
  await page.locator('#movieExtras summary').click();
