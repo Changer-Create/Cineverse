@@ -309,7 +309,6 @@ body[data-ui-theme="ocean"] #libraryView .lib-mini-stat{
 }
 body[data-ui-theme="snow"] #libraryView .library-toolbar.library-action-strip,
 body[data-ui-theme="ocean"] #libraryView .library-toolbar.library-action-strip{
-  background:rgba(var(--panel-rgb),.74);
   border-color:var(--line);
   box-shadow:inset 0 1px rgba(255,255,255,.82);
 }
@@ -634,13 +633,31 @@ body[data-ui-theme="forest"] {
 body:is([data-ui-theme="snow"],[data-ui-theme="ocean"]) {
   --ui-good:#12573a; --ui-danger:#92263a; --ui-danger-bg:#fff3f4;
 }
+/* Keep the theme gradient, but isolate small header text from dark wallpaper. */
+.cineverse-app body:is([data-ui-theme="snow"],[data-ui-theme="ocean"]) :is(
+  .hero,.library-hero,.match-hero,.radar-hero,.plan-hero,.stats-hero,.settings-hero,.detail-hero
+){
+  --daylight-muted:var(--ui-note);
+  background-color:rgba(var(--panel-rgb),.65);
+}
+.cineverse-app body[data-ui-theme="forest"] #statsView .stats-title-row p {color:var(--ui-note)}
+
 .cineverse-app .topbar .profile[data-cloud-account],
-.cineverse-app #libraryView :is(.library-action-strip,.batch-bar),
+.cineverse-app #libraryView .library-toolbar.library-action-strip,
+.cineverse-app #libraryView .batch-bar,
+.cineverse-app #planView .plan-toolbar,
 .cineverse-app #statsView .donut-legend,
 .cineverse-app #matchView :is(.match-stat,.match-toolbar,.match-item,.match-candidate) {
   background:var(--ui-surface);
   color:var(--ui-fg);
 }
+.cineverse-app #libraryView #libShownText,.cineverse-app #planView #planPageSummary {color:var(--ui-note)}
+.cineverse-app #detailView .detail-back {
+  justify-self:start;min-height:44px;padding:6px 12px;border:1px solid var(--line);border-radius:11px;
+  color:var(--ui-fg);background:var(--ui-surface);
+}
+.cineverse-app #detailView .detail-back:hover {background:var(--ui-tint);border-color:var(--ui-action)}
+.cineverse-app body[data-ui-theme="star"] #radarView .radar-hero-actions .primary {background-color:#f5c66c}
 .cineverse-app .topbar .profile .name {color:var(--ui-fg)}
 .cineverse-app .topbar .profile .role {color:var(--ui-note)}
 .cineverse-app #matchView .match-tab.active {color:var(--ui-action);background:var(--ui-tint);border:2px solid currentColor;font-weight:700}
