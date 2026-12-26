@@ -11,7 +11,7 @@
     {key:'nav.library',group:'导航',label:'导航：影视库',selector:'.nav a[data-view="library"] span:last-child',prop:'text',defaultValue:'影视库'},
     {key:'nav.radar',group:'导航',label:'导航：电影雷达',selector:'.nav a[data-view="radar"] span:last-child',prop:'text',defaultValue:'电影雷达'},
     {key:'nav.plan',group:'导航',label:'导航：月度计划',selector:'.nav a[data-view="plan"] span:last-child',prop:'text',defaultValue:'月度计划'},
-    {key:'nav.stats',group:'导航',label:'导航：统计分析',selector:'.nav a[data-view="stats"] span:last-child',prop:'text',defaultValue:'观影分析'},
+    {key:'nav.stats',group:'导航',label:'导航：观影分析',selector:'.nav a[data-view="stats"] span:last-child',prop:'text',defaultValue:'观影分析'},
 
     {key:'home.hero.sub',group:'首页',label:'首页欢迎区副文案',selector:'#homeView .hero .sub',prop:'text',defaultValue:'每一部作品，都是你宇宙里独一无二的星光。'},
     {key:'home.random.title',group:'首页',label:'随机观影模块标题',selector:'#homeView .random-panel .panel-title',prop:'ownText',defaultValue:'今晚交给星星决定'},
@@ -24,7 +24,7 @@
 
     {key:'library.title',group:'影视库',label:'影视库页标题',selector:'#libraryView .library-hero h2',prop:'ownText',defaultValue:'影视库'},
     {key:'library.sub',group:'影视库',label:'影视库页副文案',selector:'#libraryView .library-head > div:first-child > p',prop:'text',defaultValue:'电影与剧集，都在这里成为你的光影坐标。'},
-    {key:'library.search.placeholder',group:'影视库',label:'影视库搜索框占位文案',selector:'#libKeyword',prop:'placeholder',defaultValue:'片名 / 导演 / 国家 / 标签…'},
+    {key:'library.search.placeholder',group:'影视库',label:'影视库搜索框占位文案',selector:'#libKeyword',prop:'placeholder',defaultValue:'在片库中搜索片名、导演或标签'},
 
     {key:'match.search.placeholder',group:'匹配中心',label:'匹配中心搜索框占位文案',selector:'#matchKeyword',prop:'placeholder',defaultValue:'搜索中文名 / 外文原名 / 豆瓣 ID…'},
 
@@ -65,31 +65,35 @@
     return [...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE && n.nodeValue.trim()) || null;
   }
 
+  // Both the initial schema and its extensions use the same writer. A childList
+  // mutation can be caused by the observer itself, so identical text is a no-op.
   function applyItem(item,value){
     const el = document.querySelector(item.selector);
-    if(!el) return false;
-    const finalValue = value ?? item.defaultValue;
-    if(item.prop==='placeholder') el.setAttribute('placeholder', finalValue);
-    else if(item.prop==='ownText'){
+    if(!el) return;
+    const text = String(value ?? item.defaultValue);
+    if(item.prop==='placeholder'){
+      if(el.getAttribute('placeholder')!==text) el.setAttribute('placeholder',text);
+    }else if(item.prop==='ownText'){
       const node = ownTextNode(el);
-      if(node) node.nodeValue = ` ${finalValue} `;
-    }else if(item.prop==='textIfEmpty'){
-      if(!el.dataset.contentCenterTouched && (!el.textContent.trim() || el.textContent.trim()===item.defaultValue)) el.textContent = finalValue;
-    }else el.textContent = finalValue;
-    el.dataset.contentKey = item.key;
-    return true;
+      if(node && node.nodeValue.trim()!==text.trim()) node.nodeValue = ` ${text} `;
+    }else if(el.textContent!==text){
+      el.textContent = text;
+    }
+    if(el.dataset.contentKey!==item.key) el.dataset.contentKey = item.key;
   }
 
-  let applying = false;
+  const applied = new Set();
   function applyCopy(){
-    if(applying) return;
-    applying = true;
-    const state = loadCopyState();
+    const {values} = loadCopyState();
     for(const item of schema){
-      if(!Object.prototype.hasOwnProperty.call(state.values,item.key)) continue;
-      applyItem(item, state.values[item.key]);
+      const value = values[item.key];
+      if(typeof value==='string' && value.trim()){
+        applyItem(item,value);
+        applied.add(item.key);
+      }else if(applied.delete(item.key)){
+        applyItem(item,item.defaultValue);
+      }
     }
-    applying = false;
   }
 
   function getQuoteState(){
@@ -195,28 +199,12 @@
     else runtimeQuote=window.MovieQuoteEngine?.getCurrent?.()||null;
   }
 
-  function injectLayoutFix(){
-    if(document.querySelector('#contentCenterLayoutFix')) return;
-    const style=document.createElement('style');
-    style.id='contentCenterLayoutFix';
-    style.textContent=`
-      #settingsView .settings-layout{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-flow:row;align-items:start}
-      #settingsView .settings-stack{display:contents}
-      #contentCenterAdminEntry{margin-top:8px;border-top:1px solid var(--line);padding-top:13px}
-      @media(max-width:1420px){#settingsView .settings-layout{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      @media(max-width:980px){#settingsView .settings-layout{grid-template-columns:1fr}}
-    `;
-    document.head.appendChild(style);
-  }
-
   function boot(){
-    injectLayoutFix();
     applyCopy();
     enhanceQuoteCard();
 
     let timer=0;
     const observer=new MutationObserver(()=>{
-      if(applying) return;
       clearTimeout(timer);
       timer=setTimeout(()=>{applyCopy();enhanceQuoteCard()},80);
     });
@@ -227,19 +215,18 @@
     version:VERSION,
     key:COPY_KEY,
     quoteKey:QUOTE_KEY,
-    schema:deepClone(schema),
+    schema,
     load:loadCopyState,
     save:saveCopyState,
     apply:applyCopy,
     quote:{load:getQuoteState,save:saveQuoteState,pool:quotePool,random:randomQuote,showSource:showQuoteSource}
   };
 
-  if(!document.querySelector('script[data-visual-copy-editor]')){const visualScript=document.createElement('script');visualScript.src='visual-copy-editor.js';visualScript.dataset.visualCopyEditor='1';document.head.appendChild(visualScript);}
-
   const IS_ADMIN_PAGE = /(?:^|\/)admin\.html$/i.test(location.pathname);
   if(!IS_ADMIN_PAGE){
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',boot,{once:true});
     else boot();
+    window.addEventListener('movie-collection:content-updated',applyCopy);
     window.addEventListener('storage',e=>{if(e.key===COPY_KEY)applyCopy();if(e.key===QUOTE_KEY)enhanceQuoteCard()});
   }
 })();

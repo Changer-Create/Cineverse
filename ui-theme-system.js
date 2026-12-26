@@ -61,10 +61,6 @@
     try{state.applied=themeId;document.body.dataset.uiTheme=themeId;document.documentElement.dataset.uiTheme=themeId;setRootTokens(themeId);setBackground(themeId);syncEnvironmentClass();syncCards()}finally{state.guard=false}
   }
 
-  function schemaValues(){try{return window.MovieCollectionContentCenter?.load?.()?.values||{}}catch{return {}}}
-  function hasCopy(key){return Object.prototype.hasOwnProperty.call(schemaValues(),key)}
-  function updateCopySchema(){const CC=window.MovieCollectionContentCenter;if(!Array.isArray(CC?.schema))return;const item=CC.schema.find(x=>x?.key==='settings.appearance.title');if(item){item.defaultValue='外观 · UI 主题';item.label='外观卡标题'}}
-
   function injectStyles(){
     if(q('#movieCollectionThemeSystemStyle'))return;
     const style=document.createElement('style');style.id='movieCollectionThemeSystemStyle';style.textContent=`
@@ -112,7 +108,6 @@
       presets.innerHTML='<button class="theme-preset" type="button" data-ui-theme-choice="star"><div class="theme-swatch swatch-star"></div><b>星夜宇宙</b><small>默认 · 深蓝紫与暖金</small></button><button class="theme-preset" type="button" data-ui-theme-choice="ocean"><div class="theme-swatch swatch-ocean"></div><b>深海微光</b><small>深海蓝 · 青绿与珍珠光</small></button>';
       presets.addEventListener('click',e=>{const btn=e.target.closest('[data-ui-theme-choice]');if(!btn)return;const id=btn.dataset.uiThemeChoice;if(!THEMES[id])return;state.selected=id;saveTheme(id);apply(id)});
     }
-    const heading=q('#settingsView .settings-stack:first-child .settings-card:nth-child(2) .settings-card-head h3');if(heading&&!hasCopy('settings.appearance.title'))heading.textContent='外观 · UI 主题';
     syncCards();return true;
   }
   function syncCards(){document.querySelectorAll('[data-ui-theme-choice]').forEach(btn=>btn.classList.toggle('active',btn.dataset.uiThemeChoice===state.selected))}
@@ -125,7 +120,7 @@
   }
 
   function boot(){
-    if(!q('#settingsView'))return;state.selected=loadTheme();injectStyles();updateCopySchema();transformSettings();bindControls();apply(state.selected);
+    if(!q('#settingsView'))return;state.selected=loadTheme();injectStyles();transformSettings();bindControls();apply(state.selected);
     window.addEventListener('movie-collection:content-updated',()=>setTimeout(()=>{transformSettings();apply(state.selected)},0));
     window.addEventListener('storage',e=>{if(e.key===THEME_KEY){state.selected=loadTheme();apply(state.selected)}if(e.key===APP_KEY)apply(state.selected)});
   }

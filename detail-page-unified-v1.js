@@ -35,34 +35,6 @@
   const dateOf = item => String(item?.release_date || item?.first_air_date || item?.info?.releaseDate || item?.info?.firstAirDate || '');
   const yearOf = item => String(item?.info?.year || dateOf(item)).slice(0, 4);
 
-  function injectStyle() {
-    if ($('externalDetailPreviewUnifiedStyleV1')) return;
-    const style = document.createElement('style');
-    style.id = 'externalDetailPreviewUnifiedStyleV1';
-    style.textContent = `
-      html.cv-external-detail-preview #detailView .external-detail-disabled{
-        opacity:.52!important;
-        cursor:not-allowed!important;
-        filter:saturate(.65);
-      }
-      html.cv-external-detail-preview #detailView .external-detail-empty{
-        min-height:74px;
-        border:1px dashed rgba(161,179,255,.16);
-        border-radius:14px;
-        display:flex;
-        align-items:center;
-        justify-content:center;
-        padding:16px;
-        color:#8894b3;
-        font-size:var(--text-body);
-        line-height:var(--leading-body);
-        text-align:center;
-        background:rgba(11,22,49,.24);
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
   function tmdbEndpoint() {
     return window.CineverseConfig?.endpoints?.tmdbProxy
       || window.CineversePublicConfig?.tmdbProxyUrl || '';
@@ -125,14 +97,6 @@
     }
   }
 
-  function snapshotLocalActions() {
-    for (const id of ACTION_IDS) {
-      const el = $(id);
-      if (!el || Object.prototype.hasOwnProperty.call(el.dataset, 'externalPreviewText')) continue;
-      el.dataset.externalPreviewText = el.textContent;
-    }
-  }
-
   function restoreLocalActions() {
     for (const id of ACTION_IDS) {
       const el = $(id);
@@ -140,15 +104,11 @@
       const wasDisabled = el.dataset.externalPreviewWasDisabled === '1';
       el.disabled = wasDisabled;
       delete el.dataset.externalPreviewWasDisabled;
-      if (Object.prototype.hasOwnProperty.call(el.dataset, 'externalPreviewText')) {
-        el.textContent = el.dataset.externalPreviewText;
-        delete el.dataset.externalPreviewText;
-      }
       el.classList.remove('external-detail-disabled');
       el.removeAttribute('aria-disabled');
     }
     const favorite = $('detailFavorite');
-    if (favorite) favorite.title = '收藏';
+    if (favorite) favorite.title = '收藏星标';
   }
 
   function setPoster(url, title) {
@@ -181,21 +141,12 @@
     }
   }
 
-  function emptyLowerSections() {
-    const watchList = $('detailWatchList');
-    if (watchList) watchList.innerHTML = '<div class="external-detail-empty">尚未加入影视库，因此这里暂时没有个人观看记录。</div>';
-    setText('detailWatchCount', '0');
-    setText('detailFirstWatch', '—');
-    setText('detailTotalMinutes', '—');
-    setText('detailTrend', '—');
-    const related = $('detailRelated');
-    if (related) related.innerHTML = '<div class="external-detail-empty">加入影视库后，这里会展示与你的收藏相关的作品。</div>';
-  }
-
   function showDetailView() {
     document.querySelectorAll('.page-view').forEach(view => view.classList.add('hidden'));
     $('detailView')?.classList.remove('hidden');
-    document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.view === 'library'));
+    const from = active?.previousViewId;
+    const owner = from === 'radarView' ? 'radar' : from === 'homeView' ? 'home' : 'library';
+    document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.view === owner));
   }
 
   function renderUnified(model) {
@@ -225,17 +176,15 @@
 
     setText('detailStatusBtn', '想看');
     setText('detailPlanBtn', '加入计划');
-    setText('detailEditBtn', '✎ 加入影视库后可编辑');
-    $('clearWatchMenu').hidden = true;
+    $('detailStatusBtn').classList.add('primary');
+    $('detailAddWatchBtn').classList.remove('primary');
     $('detailTags').hidden = !model.genres?.length;
     $('detailTrend').closest('.rating-trend').hidden = true;
     $('detailRelated').closest('.detail-related-block').hidden = true;
     setText('detailAddWatchBtn', '记录观看');
     $('detailStatusBtn').setAttribute('aria-pressed','false');
-    setText('detailRating', '—');
-    setText('detailStars', '☆☆☆☆☆');
-    setText('detailLastWatch', '尚未加入影视库');
-    setText('detailPlanMeta', '未加入月度计划');
+    for (const id of ['detailRating','detailStars','detailLastWatch','detailPlanMeta','detailWatchList','detailTrend','detailRelated'])
+      $(id)?.replaceChildren();
 
     setText('detailRadarBadge', model.badge || (model.source === 'radar' ? '电影雷达' : 'TMDb 搜索'));
     setText('detailRadarDate', model.discoveredAt || '—');
@@ -247,7 +196,6 @@
     renderScore();
     setText('detailRadarReason', model.reason || '');
 
-    emptyLowerSections();
     disableLocalActions();
     const back = $('detailBack');
     if (back) back.textContent = model.source === 'radar' ? (active?.previousViewId === 'homeView' ? '‹ 返回首页' : '‹ 返回电影雷达') : '‹ 返回搜索结果';
@@ -346,7 +294,6 @@
   function beginPreview(model, previousViewId, searchDropWasOpen = false) {
     requestSeq += 1;
     active = { source:model.source, previousViewId, searchDropWasOpen, model, y:window.scrollY };
-    snapshotLocalActions();
     document.documentElement.classList.remove('cv-search-detail-preview','radar-detail-preview');
     document.documentElement.classList.add('cv-external-detail-preview');
     $('globalSearchPreviewNote')?.remove();
@@ -494,7 +441,6 @@
     cleanup: leaveStateOnly
   });
 
-  injectStyle();
 })();
 (() => {
   'use strict';

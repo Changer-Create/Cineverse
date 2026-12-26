@@ -5,7 +5,7 @@ const rows=[["home.recent.seeAll","首页","最近观看：查看全部","#recen
 ["home.random.watch","首页","随机观影：就看这一部","#watchTonight","text","就看这一部 ✦"],
 ["home.random.reroll","首页","随机观影：换一部","#reroll","text","换一部"],
 ["home.radar.seeAll","首页","电影雷达：查看全部","#homeView #radar [data-view-link=\"radar\"]","text","查看全部 ›"],
-["home.plan.open","首页","本月计划：查看日历","#homeView #plan [data-view-link=\"plan\"]","text","查看日历 ›"],
+["home.plan.open","首页","本月计划：查看计划","#homeView #plan [data-view-link=\"plan\"]","text","查看计划 ›"],
 ["home.plan.completion","首页","本月计划：完成率标签","#homeView #plan .plan-top > div:last-child .stat-note","text","完成率"],
 ["library.summary.all","影视库","影视库统计：全部影视","#libraryView .library-summary .lib-mini-stat:nth-child(1) span","text","全部影视"],
 ["library.summary.watched","影视库","影视库统计：已观看","#libraryView .library-summary .lib-mini-stat:nth-child(2) span","text","已观看"],
@@ -19,7 +19,7 @@ const rows=[["home.recent.seeAll","首页","最近观看：查看全部","#recen
 ["library.filter.status","影视库","筛选标签：状态","#libraryView .filter-cell:has(#libStatus) > label","text","状态"],
 ["library.filter.rating","影视库","筛选标签：评分","#libraryView .filter-cell:has(#libRatingOp) > label","text","评分"],
 ["library.filter.tag","影视库","筛选标签：标签","#libraryView .filter-cell:has(#libTag) > label","text","标签"],
-["library.filter.plan","影视库","筛选标签：月度计划","#libraryView .filter-cell:has(#libPlan) > label","text","月度计划"],
+["library.filter.plan","影视库","筛选标签：观影计划","#libraryView .filter-cell:has(#libPlan) > label","text","观影计划"],
 ["library.view.card","影视库","卡片视图按钮","#cardViewBtn","text","▦ 卡片视图"],
 ["library.view.list","影视库","列表视图按钮","#listViewBtn","text","☷ 列表视图"],
 ["library.view.multi","影视库","多选按钮","#multiBtn","text","☑ 多选"],
@@ -28,7 +28,7 @@ const rows=[["home.recent.seeAll","首页","最近观看：查看全部","#recen
 ["match.resetSkipped","导入中心","恢复暂缓项目按钮","#matchResetSkipped","text","恢复暂缓项目"],
 ["match.retry","导入中心","重试问题条目按钮","#matchRetryProblems","text","重试无结果 / 失败"],
 ["match.dedup","导入中心","合并豆瓣分季按钮","#matchDedupSeasons","text","合并豆瓣分季"],
-["match.start","导入中心","扫描未匹配影视按钮","#matchStartScan","text","✦ 扫描未匹配影视"],
+["match.start","导入中心","扫描未匹配影视按钮","#matchStartScan","text","扫描未匹配影视"],
 ["match.stat.total","导入中心","扫描统计：本次扫描","#matchView .match-stat:nth-child(1)>span","text","本次扫描"],
 ["match.stat.totalSub","导入中心","扫描统计：本次扫描说明","#matchView .match-stat:nth-child(1)>small","text","进入本轮匹配流程"],
 ["match.stat.auto","导入中心","扫描统计：自动匹配","#matchView .match-stat:nth-child(2)>span","text","自动匹配"],
@@ -52,13 +52,11 @@ const rows=[["home.recent.seeAll","首页","最近观看：查看全部","#recen
 ["radar.filter.similar","电影雷达","标签 · 类型相近","#radarView [data-radar-tab=similar]","text","类型相近"],
 ["radar.filter.history","电影雷达","标签 · 全部记录","#radarView [data-radar-tab=history]","text","全部记录"],
 ["radar.importJson","电影雷达","导入雷达按钮","#radarImportBtn","text","导入雷达 JSON"],
-["radar.openLibrary","电影雷达","打开影视库按钮","#radarGoLibrary","text","打开影视库"],
-["detail.back","详情页","返回影视库按钮","#detailBack","text","‹ 返回影视库"],
+["radar.openLibrary","电影雷达","打开影视库按钮","#radarGoLibrary","text","影视库"],
 ["detail.edit","详情页","编辑资料按钮","#detailEditBtn","text","✎ 编辑资料"],
 ["detail.ratingTrend","详情页","评分变化标题","#detailView .rating-trend h4","text","评分变化"],
 ["detail.watch.countLabel","详情页","观影统计：观看次数","#detailView .watch-stat:nth-child(1)>span","text","观看次数"],
 ["detail.watch.firstLabel","详情页","观影统计：首次观看","#detailView .watch-stat:nth-child(2)>span","text","首次观看"],
-["detail.watch.minutesLabel","详情页","观影统计：累计分钟","#detailView .watch-stat:nth-child(3)>span","text","累计分钟"],
 ["plan.today","月度计划","回到本月按钮","#planToday","text","回到本月"],
 ["plan.add","月度计划","安排影视按钮","#planAddMovie","text","＋ 安排影视"],
 ["plan.view.calendar","月度计划","月历视图按钮","#planCalendarBtn","text","▦ 月历"],
@@ -67,9 +65,9 @@ const rows=[["home.recent.seeAll","首页","最近观看：查看全部","#recen
 ["plan.progress.percent","月度计划","进度环：完成率","#planView .plan-ring>span","text","完成率"],
 ["plan.list.title","月度计划","本月计划清单标题","#planListPanel .plan-panel-head h3","text","本月计划清单"],
 ["plan.stat.total","月度计划","计划统计：本月计划","#planView .plan-page-stat:nth-child(1)>span","text","本月计划"],
-["plan.stat.totalSub","月度计划","计划统计：本月计划说明","#planView .plan-page-stat:nth-child(1)>small","text","进入本月轨道的电影"],
-["plan.stat.done","月度计划","计划统计：已经看完","#planView .plan-page-stat:nth-child(2)>span","text","已完成计划"],
-["plan.stat.doneSub","月度计划","计划统计：已经看完说明","#planView .plan-page-stat:nth-child(2)>small","text","完成的观影约定"],
+["plan.stat.totalSub","月度计划","计划统计：本月计划说明","#planView .plan-page-stat:nth-child(1)>small","text","含电影与剧集"],
+["plan.stat.done","月度计划","计划统计：已完成计划","#planView .plan-page-stat:nth-child(2)>span","text","已完成计划"],
+["plan.stat.doneSub","月度计划","计划统计：已完成计划说明","#planView .plan-page-stat:nth-child(2)>small","text","含手动完成"],
 ["plan.stat.percent","月度计划","计划统计：完成率","#planView .plan-page-stat:nth-child(3)>span","text","完成率"],
 ["plan.stat.minutes","月度计划","计划统计：电影计划时长","#planView .plan-page-stat:nth-child(4)>span","text","电影计划时长"],
 ["history.record","观看流水","记录观看按钮","#watchedRecordBtn","text","＋ 记录观看"],
@@ -104,14 +102,13 @@ const rows=[["home.recent.seeAll","首页","最近观看：查看全部","#recen
 ["settings.douban.clear","导入中心","清空豆瓣文件按钮","#settingsDoubanClear","text","清空所选文件"],
 ["settings.data.title","设置","数据导入导出卡标题","#settingsView .settings-card-data h3","text","数据 · 导入与导出"],
 ["settings.data.exportJson","设置","导出完整 JSON 按钮","#settingsExportJson","text","导出完整 JSON"],
-["settings.data.exportCsv","设置","导出影视库 CSV 按钮","#settingsExportCsv","text","导出影视库 CSV"],
-["settings.footer","设置","设置页底部寄语","#settingsView .settings-footer-note","ownText","愿每一部作品，都在你的星图里留下属于自己的光。"]];
+["settings.data.exportCsv","设置","导出影视库 CSV 按钮","#settingsExportCsv","text","导出影视库 CSV"]];
 const extraSchema=rows.map(r=>({key:r[0],group:r[1],label:r[2],selector:r[3],prop:r[4],defaultValue:r[5]}));
-const schema=Array.isArray(CC.schema)?CC.schema:[];const obsolete=schema.findIndex(x=>x.key==='settings.brand.title');if(obsolete>=0)schema.splice(obsolete,1);const appearance=schema.find(x=>x.key==='settings.appearance.title');if(appearance)appearance.selector='#settingsView .settings-stack:first-child .settings-card:nth-child(2) .settings-card-head h3';const known=new Set(schema.map(x=>x.key));for(const item of extraSchema)if(!known.has(item.key)){schema.push(item);known.add(item.key)}
-const managed=new Map(extraSchema.map(x=>[x.key,x])),own=el=>[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.nodeValue.trim())||null;let applying=false;
-function applyItem(i,v){const el=document.querySelector(i.selector);if(!el)return;const x=v??i.defaultValue;if(i.prop==='placeholder')el.setAttribute('placeholder',x);else if(i.prop==='ownText'){const n=own(el);if(n)n.nodeValue=` ${x} `}else if(i.prop==='textIfEmpty'){if(!el.dataset.contentCenterExtraTouched&&(!el.textContent.trim()||el.textContent.trim()===i.defaultValue))el.textContent=x}else el.textContent=x;el.dataset.contentKey=i.key;el.dataset.contentCenterExtraTouched='1'}
-function apply(){if(applying)return;applying=true;const v=(CC.load?.()||{values:{}}).values||{};for(const i of managed.values())if(Object.prototype.hasOwnProperty.call(v,i.key))applyItem(i,v[i.key]);applying=false}
-function layout(){let st=document.querySelector('#contentCenterLayoutFix');if(!st){st=document.createElement('style');st.id='contentCenterLayoutFix';document.head.appendChild(st)}st.textContent='#settingsView .settings-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}#settingsView .settings-stack{display:grid;gap:16px;align-content:start;min-width:0}#contentCenterAdminEntry{margin-top:8px;border-top:1px solid var(--line);padding-top:13px}@media(max-width:980px){#settingsView .settings-layout{grid-template-columns:1fr}}'}
-function boot(){layout();apply();let t=0;const o=new MutationObserver(()=>{if(applying)return;clearTimeout(t);t=setTimeout(()=>{layout();apply()},90)});o.observe(document.body,{subtree:true,childList:true});window.addEventListener('movie-collection:content-updated',apply);window.addEventListener('storage',e=>{if(e.key===CC.key)apply()})}
-window.MovieCollectionExtraCopySchema={items:extraSchema,apply,count:extraSchema.length};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
+const known=new Set(CC.schema.map(item=>item.key));
+for(const item of extraSchema){
+  if(known.has(item.key))continue;
+  CC.schema.push(item);
+  known.add(item.key);
+}
+window.MovieCollectionExtraCopySchema={items:extraSchema,apply:CC.apply,count:extraSchema.length};
 })();

@@ -26,8 +26,10 @@ CineverseFeatures.radar = function createRadar(
     const day = String(r?.releaseDate || '').trim();
     const releaseDate = /^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(Date.parse(day)) &&
       new Date(day).toISOString().startsWith(day) ? day : '';
-    const pool = r?.pool === '即将上映' && !(releaseDate > localToday())
-      ? (releaseDate ? '近期上映' : '上映信息') : String(r?.pool || '');
+    // The regional upcoming feed can include re-releases with an old original date.
+    const pool = ['即将上映','近期上映','已上映','上映信息','上映日期未知'].includes(r?.pool)
+      ? (!releaseDate ? '上映日期未知' : releaseDate > localToday() ? '即将上映' : '已上映')
+      : String(r?.pool || '');
     return {
       ...r,
       id: String(r?.id || 'radar-' + uid()),

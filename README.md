@@ -19,7 +19,7 @@
 - `app-state-storage-v1.js` 负责主片单的读写与规范化。通过 `getState()` 读取当前片单，普通修改调用 `commit()` 保存并统一刷新，中途进度和局部偏好调用 `save()`。`stateActions` 的成功写入会自动通知订阅者。
 - `app-domain-model-v1.js` 和 `app-plan-model-v1.js` 统一状态判断、观影登记及计划联动。`app-import-model-v1.js` 校验备份并在副本上构造合并结果。`app-stats-model-v1.js` 负责统计，`features/watched.js` 负责观看记录。
 - `app-shell-v1.css` 包含页面框架和通用控件。`styles/` 按功能存放基础样式，随后加载主题、卡片增强、字号、跨端规则和 `product-ui-v1.css`。
-- 修改功能脚本、拆出的样式或新版入口后，运行 `npm run assets` 或 `node scripts/sync-assets.mjs --write` 更新资源版本。此命令先更新 `content-center-runtime-v1.js` 加载的本地脚本和样式，再更新 `index.html` 与 `admin-console.html` 中的本地资源版本。
+- 修改功能脚本、拆出的样式或新版入口后，运行 `npm run assets` 或 `node scripts/sync-assets.mjs --write` 更新资源版本。此命令先更新按需加载的文案编辑器，再更新 `content-center-runtime-v1.js` 加载的本地脚本和样式，再更新 `index.html` 与 `admin-console.html` 中的本地资源版本。
 
 ## 验证
 

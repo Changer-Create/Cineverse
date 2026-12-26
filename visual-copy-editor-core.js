@@ -15,23 +15,6 @@
     }catch{return false}
   }
 
-  function ownTextNode(el){
-    return [...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.nodeValue.trim())||null;
-  }
-
-  function applyItem(item,value){
-    const el=document.querySelector(item.selector);
-    if(!el) return false;
-    const finalValue=value??item.defaultValue;
-    if(item.prop==='placeholder') el.setAttribute('placeholder',finalValue);
-    else if(item.prop==='ownText'){
-      const node=ownTextNode(el);
-      if(node) node.nodeValue=` ${finalValue} `;
-    }else if(item.prop==='textIfEmpty') el.textContent=finalValue;
-    else el.textContent=finalValue;
-    return true;
-  }
-
   function injectAdminEntry(){
     if(document.querySelector('#contentCenterVisualEditEntry')) return;
     const side=document.querySelector('.side');
@@ -154,8 +137,8 @@
     toolbar.querySelector('#ccVisualBackAdmin').addEventListener('click',()=>{location.href='admin.html'});
     toolbar.querySelector('#ccVisualExit').addEventListener('click',()=>{try{sessionStorage.removeItem(SESSION_KEY)}catch{}destroy()});
     dialog.querySelector('#ccVeCancel').addEventListener('click',()=>dialog.close());
-    dialog.querySelector('#ccVeSave').addEventListener('click',()=>{const item=runtime?.item;if(!item)return;const input=dialog.querySelector('#ccVeInput');const value=input.value.trim();if(!value){input.focus();return}const state=CC.load();state.values=state.values||{};if(value===item.defaultValue)delete state.values[item.key];else state.values[item.key]=value;CC.save(state);applyItem(item,value);dialog.close();runtime.item=null;schedule()});
-    dialog.querySelector('#ccVeReset').addEventListener('click',()=>{const item=runtime?.item;if(!item)return;const state=CC.load();state.values=state.values||{};delete state.values[item.key];CC.save(state);applyItem(item,item.defaultValue);dialog.close();runtime.item=null;schedule()});
+    dialog.querySelector('#ccVeSave').addEventListener('click',()=>{const item=runtime?.item;if(!item)return;const input=dialog.querySelector('#ccVeInput');const value=input.value.trim();if(!value){input.focus();return}const state=CC.load();state.values=state.values||{};if(value===item.defaultValue)delete state.values[item.key];else state.values[item.key]=value;CC.save(state);dialog.close();runtime.item=null;schedule()});
+    dialog.querySelector('#ccVeReset').addEventListener('click',()=>{const item=runtime?.item;if(!item)return;const state=CC.load();state.values=state.values||{};delete state.values[item.key];CC.save(state);dialog.close();runtime.item=null;schedule()});
     window.addEventListener('resize',schedule,{passive:true});window.addEventListener('scroll',schedule,{passive:true,capture:true});window.addEventListener('hashchange',schedule);document.addEventListener('click',schedule,true);
     const main=document.querySelector('.main');if(main){runtime.observer=new MutationObserver(schedule);runtime.observer.observe(main,{subtree:true,childList:true})}
     refreshMarkers();

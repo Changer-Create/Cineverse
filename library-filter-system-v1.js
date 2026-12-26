@@ -220,9 +220,6 @@
   nativeSet(sortInput, normalizeSortLabel(initialSortRaw));
 
 
-  const planCell = planInput.closest('.filter-cell');
-  const planLabel = planCell?.querySelector('label');
-  if (planLabel) planLabel.textContent = '观影计划';
   planInput.readOnly = true;
   planInput.removeAttribute('data-manual-list');
   planInput.closest('.manual-filter-input-wrap')?.querySelectorAll('.manual-filter-toggle,.library-filter-toggle-v3').forEach(button => button.remove());

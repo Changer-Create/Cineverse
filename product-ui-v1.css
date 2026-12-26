@@ -42,7 +42,6 @@ html.cineverse-app #settingsView .settings-stack {display:contents!important}
 #settingsView .settings-layout:not([data-active-section="appearance"]) .settings-card-appearance,
 #settingsView .settings-layout:not([data-active-section="data"]) .settings-card-data,
 #settingsView .settings-layout:not([data-active-section="tmdb"]) .settings-card-tmdb {display:none!important}
-#settingsView .settings-footer-note {display:none}
 #settingsView .settings-layout .settings-card {width:100%;margin-block:10px}
 #settingsView .settings-card-body {min-width:0}
 #settingsView .service-checks {border-top:1px solid var(--line)}
@@ -79,6 +78,18 @@ html.cineverse-app .topbar .search #globalSearch {min-width:0;flex:1}
 #libraryPending {font-size:var(--text-caption);color:var(--ui-action)}
 html.cineverse-app #detailView .detail-score.unrated {font-size:var(--text-card);line-height:1.4}
 #detailView .detail-score.unrated :is(small,#detailPublicStars) {display:none}
+/* Preview has no personal history. Restore the same controls when the title is added. */
+html.cv-external-detail-preview #detailView :is(.detail-section,.external-detail-disabled,.detail-side-card:not(.detail-public-card)),
+#detailView .detail-section.no-history :is(.detail-section-head,.watch-history-paged,.detail-watch-primary,.watch-side) {display:none!important}
+html.cv-external-detail-preview #detailView .detail-side {grid-template-columns:minmax(0,1fr);grid-template-rows:auto;align-self:start}
+html.cv-external-detail-preview #detailView .detail-actions {grid-template-columns:repeat(3,minmax(0,1fr))}
+html.cv-external-detail-preview #detailView .detail-actions button {padding-inline:3px}
+#detailView .detail-section.no-history .detail-watch-grid {display:block;padding:0}
+#detailView .detail-section.no-history .related-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+@media(max-width:359px) {
+  html.cv-external-detail-preview #detailView .detail-actions {grid-template-columns:1fr 1fr}
+  html.cv-external-detail-preview #detailPlanBtn {grid-column:1/-1}
+}
 #detailProgress {margin:10px 0 0;padding:8px 0}
 #clearWatchMenu {position:relative;justify-self:end;grid-column:3;grid-row:1}
 #clearWatchMenu summary {cursor:pointer;color:var(--ui-note);padding:10px}

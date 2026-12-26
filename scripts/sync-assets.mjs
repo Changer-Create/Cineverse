@@ -10,7 +10,7 @@ function versioned(_, prefix, file) {
   return `${prefix}${file}?v=${version}"`;
 }
 
-for (const entry of ['content-center-runtime-v1.js', 'index.html', 'admin-console.html']) {
+for (const entry of ['visual-copy-editor.js', 'content-center-runtime-v1.js', 'index.html', 'admin-console.html']) {
   const original = readFileSync(entry, 'utf8');
   const updated = original.replace(managed, versioned);
   if (updated === original) continue;
