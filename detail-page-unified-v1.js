@@ -7,7 +7,7 @@
 
   const APP_KEY = 'movie-collection-v2';
   const ACTION_IDS = ['detailFavorite','detailEditBtn'];
-  const JOIN_ACTIONS = ['detailStatusBtn','detailPlanBtn','detailAddWatchBtn','detailAddWatchBtn2'];
+  const JOIN_ACTIONS = ['detailStatusBtn','detailPlanBtn','detailAddWatchBtn'];
   const VIEW_MAP = {
     homeView:'home', libraryView:'library', matchView:'match', radarView:'radar',
     planView:'plan', watchedView:'watched', statsView:'stats', settingsView:'settings'
@@ -65,10 +65,11 @@
 
   function tmdbEndpoint() {
     return window.CineverseConfig?.endpoints?.tmdbProxy
-      || 'https://bjjralybdcuczwllxbvo.supabase.co/functions/v1/tmdb-proxy';
+      || window.CineversePublicConfig?.tmdbProxyUrl || '';
   }
 
   async function tmdbFetch(path, params = {}) {
+    if (!tmdbEndpoint()) throw new Error('在线影片服务尚未配置');
     const response = await fetch(tmdbEndpoint(), {
       method:'POST',
       headers:{'Content-Type':'application/json'},
@@ -91,6 +92,7 @@
     if (!nt) return null;
     return movies.find(movie => {
       if (mediaTypeOf(movie) !== type) return false;
+      if (numericTmdb && movie.info?.tmdbId && Number(movie.info.tmdbId) !== numericTmdb) return false;
       const names = [normalize(movie?.info?.title), normalize(movie?.info?.originalTitle)].filter(Boolean);
       if (!names.includes(nt)) return false;
       const my = yearOf(movie);
@@ -100,24 +102,6 @@
 
   function radarById(id) {
     return (readState()?.home?.radar || []).find(item => String(item?.id || '') === String(id || '')) || null;
-  }
-
-  function findLocalForRadar(radar) {
-    if (!radar) return null;
-    const movies = readState().movies || [];
-    if (radar.tmdbId) {
-      const exact = movies.find(movie => Number(movie?.info?.tmdbId) === Number(radar.tmdbId));
-      if (exact) return exact;
-    }
-    const title = normalize(radar.title);
-    const year = Number(radar.year) || Number(String(radar.releaseDate || '').slice(0,4)) || null;
-    return movies.find(movie => {
-      const mt = normalize(movie?.info?.title);
-      const mo = normalize(movie?.info?.originalTitle);
-      if (!title || (title !== mt && title !== mo)) return false;
-      const my = Number(movie?.info?.year) || Number(String(movie?.info?.releaseDate || '').slice(0,4)) || null;
-      return !year || !my || year === my;
-    }) || null;
   }
 
   function disableLocalActions() {
@@ -229,6 +213,8 @@
     setText('detailReleaseLabel', tv ? '首播' : '上映');
     setText('detailRelease', model.releaseDate || model.year || '未知');
     setText('detailMediaType', tv ? '剧集' : '电影');
+    $('detailProgress').hidden = true;
+    $('clearWatchMenu').hidden = true;
     const series = $('detailSeriesFact');
     if (series) series.classList.toggle('hidden', !tv);
     setText('detailSeriesMeta', model.seriesMeta || (tv ? '剧集资料待补全' : '—'));
@@ -240,8 +226,12 @@
     setText('detailStatusBtn', '想看');
     setText('detailPlanBtn', '加入计划');
     setText('detailEditBtn', '✎ 加入影视库后可编辑');
-    setText('detailAddWatchBtn', '看过');
-    setText('detailAddWatchBtn2', '添加观影记录');
+    $('clearWatchMenu').hidden = true;
+    $('detailTags').hidden = !model.genres?.length;
+    $('detailTrend').closest('.rating-trend').hidden = true;
+    $('detailRelated').closest('.detail-related-block').hidden = true;
+    setText('detailAddWatchBtn', '记录观看');
+    $('detailStatusBtn').setAttribute('aria-pressed','false');
     setText('detailRating', '—');
     setText('detailStars', '☆☆☆☆☆');
     setText('detailLastWatch', '尚未加入影视库');
@@ -251,17 +241,16 @@
     setText('detailRadarDate', model.discoveredAt || '—');
     const renderScore = () => {
       const display = scoreService?.display(scoreMovie) || { text:'暂未获取', title:'评分服务未就绪' };
-      setText('detailPublicScore', display.text.replace(/^★ /,''));
-      if ($('detailPublicScore')) $('detailPublicScore').title = display.title;
+      const value = /^★ /.test(display.text) ? Number(display.text.slice(2)) : null;
+      window.CineverseDetail.renderScore(value, display);
     };
     renderScore();
-    setText('detailMatchScore', model.matchScore != null && Number.isFinite(Number(model.matchScore)) ? `${Math.round(Number(model.matchScore))}%` : '—');
-    setText('detailRadarReason', model.reason || (model.source === 'radar' ? '来自电影雷达的推荐。' : '来自顶部 TMDb 全库搜索。'));
+    setText('detailRadarReason', model.reason || '');
 
     emptyLowerSections();
     disableLocalActions();
     const back = $('detailBack');
-    if (back) back.textContent = model.source === 'radar' ? '‹ 返回电影雷达' : '‹ 返回搜索结果';
+    if (back) back.textContent = model.source === 'radar' ? (active?.previousViewId === 'homeView' ? '‹ 返回首页' : '‹ 返回电影雷达') : '‹ 返回搜索结果';
     const renderContext = { source:model.source, type:model.type, tmdbId:String(model.tmdbId || ''), requestSeq };
     if (scoreService?.shouldFetch?.(scoreMovie)) scoreService.fetch(scoreMovie).then(() => {
       if (!active || renderContext.requestSeq !== requestSeq || active.source !== renderContext.source || active.type !== renderContext.type || String(active.model?.tmdbId || '') !== renderContext.tmdbId) return;
@@ -277,7 +266,7 @@
     const meta = row.querySelector('.cv-global-search-meta')?.textContent || '';
     const year = (meta.match(/(?:^|\D)(19|20)\d{2}(?:\D|$)/) || [])[0]?.match(/\d{4}/)?.[0] || '';
     const posterUrl = row.querySelector('.cv-global-search-poster img')?.src || '';
-    return { source:'search', type, tmdbId, title, year, posterUrl, originalTitle:'', releaseDate:'', creators:[], countries:[], genres:[], runtime:null, seriesMeta:'', overview:'正在读取 TMDb 详情…', publicScore:null, matchScore:null, badge:'TMDb 搜索', discoveredAt:'—', reason:'来自顶部 TMDb 全库搜索。' };
+    return { source:'search', planDate:row.dataset.planDate || '', type, tmdbId, title, year, posterUrl, originalTitle:'', releaseDate:'', creators:[], countries:[], genres:[], runtime:null, seriesMeta:'', overview:'', publicScore:null, badge:'TMDb 搜索', discoveredAt:'—', reason:'来自顶部 TMDb 全库搜索。' };
   }
 
   function baseFromRadar(radar) {
@@ -286,10 +275,10 @@
       originalTitle:radar?.originalTitle || '', year:radar?.year || String(radar?.releaseDate || '').slice(0,4),
       releaseDate:radar?.releaseDate || '', creators:Array.isArray(radar?.directors) ? radar.directors : [],
       countries:Array.isArray(radar?.countries) ? radar.countries : [], genres:Array.isArray(radar?.genres) ? radar.genres : [],
-      runtime:radar?.runtime || null, seriesMeta:'', overview:radar?.overview || '正在读取 TMDb 详情…',
+      runtime:radar?.runtime || null, seriesMeta:'', overview:radar?.overview || '',
       posterUrl:radar?.posterUrl || '', publicScore:radar?.publicReputation ?? radar?.public ?? null,
-      matchScore:radar?.match ?? null, badge:radar?.ignored ? '已忽略' : (radar?.badge || '电影雷达'),
-      discoveredAt:radar?.discoveredAt || '—', reason:radar?.reason || '来自电影雷达的推荐。'
+      sourceName:radar?.source || '电影雷达', manual:Boolean(radar?.manual), badge:radar?.ignored ? '已忽略' : (radar?.badge || '电影雷达'),
+      discoveredAt:radar?.discoveredAt || '—', reason:radar?.reason || ''
     };
   }
 
@@ -316,7 +305,9 @@
       genres:genres.length ? genres : model.genres,
       runtime:runtime || model.runtime,
       seriesMeta:tv ? [detail?.number_of_seasons != null ? `${detail.number_of_seasons} 季` : null, detail?.number_of_episodes != null ? `${detail.number_of_episodes} 集` : null].filter(Boolean).join(' · ') : '',
-      overview:detail?.overview || model.overview || '暂无剧情简介。',
+      overview:(model.manual && model.overview) || detail?.overview || model.overview || '',
+      numberOfSeasons:detail?.number_of_seasons, numberOfEpisodes:detail?.number_of_episodes,
+      lastAirDate:detail?.last_air_date, tvStatus:detail?.status,
       posterUrl,
       tmdbId:detail?.id || model.tmdbId,
       publicScore:model.publicScore
@@ -344,7 +335,8 @@
     ]);
     if (!active || token !== requestSeq || active.model?.source !== model.source || active.model?.type !== model.type || String(active.model?.tmdbId || '') !== String(model.tmdbId || '')) return;
     const detail = detailResult.status === 'fulfilled' && detailResult.value?.id === Number(model.tmdbId) ? detailResult.value : null;
-    const credits = creditsResult.status === 'fulfilled' ? creditsResult.value : null;
+    const credits = creditsResult.status === 'fulfilled' &&
+      (creditsResult.value?.id == null || creditsResult.value.id === Number(model.tmdbId)) ? creditsResult.value : null;
     if (!detail && !credits) return;
     const merged = mergeTmdb(model, detail, credits);
     active.model = merged;
@@ -402,7 +394,7 @@
   }
 
   function handleSearchRow(row, event) {
-    if (!row || event?.target?.closest?.('[data-tmdb-search-status]')) return false;
+    if (!row || row.dataset.localId || event?.target?.closest?.('[data-tmdb-search-status]')) return false;
     const model = baseFromSearchRow(row);
     const local = findLocal(model);
     if (local) return false;
@@ -417,14 +409,13 @@
   function handleRadarPoster(poster) {
     const radar = radarById(poster?.dataset?.radarPreviewId);
     if (!radar) return false;
-    if (findLocalForRadar(radar)) return false;
-    beginPreview(baseFromRadar(radar), 'radarView', false);
+    beginPreview(baseFromRadar(radar), poster.closest('#homeView') ? 'homeView' : 'radarView', false);
     return true;
   }
 
   document.addEventListener('click', event => {
     if (active) {
-      const actionButton = event.target.closest?.('#detailStatusBtn,#detailPlanBtn,#detailAddWatchBtn,#detailAddWatchBtn2');
+      const actionButton = event.target.closest?.('#detailStatusBtn,#detailPlanBtn,#detailAddWatchBtn');
       if (actionButton) {
         event.preventDefault();
         event.stopPropagation();
@@ -432,8 +423,7 @@
         const action = actionButton.id === 'detailPlanBtn' ? 'plan'
           : actionButton.id === 'detailStatusBtn' ? 'want' : 'watch';
         const model = active.model;
-        leaveStateOnly();
-        window.CineverseLibrary?.collectExternalDetail?.(model, action);
+        window.CineverseLibrary?.collectExternalDetail?.(model, action, {onCommit:leaveStateOnly, date:model.planDate});
         return;
       }
     }
@@ -461,7 +451,7 @@
       return;
     }
 
-    const radarPoster = event.target.closest?.('.radar-result-poster[data-radar-preview-id]');
+    const radarPoster = event.target.closest?.('[data-radar-preview-id]');
     if (radarPoster && handleRadarPoster(radarPoster)) {
       event.preventDefault();
       event.stopPropagation();
@@ -470,7 +460,7 @@
   }, true);
 
   document.addEventListener('keydown', event => {
-    if (event.key === 'Enter' && event.target?.id === 'globalSearch') {
+    if (!event.isComposing && event.key === 'Enter' && event.target?.id === 'globalSearch') {
       const drop = $('globalTmdbSearchDrop');
       const row = drop && !drop.classList.contains('hidden') ? drop.querySelector('.cv-global-search-result.active') : null;
       if (row && handleSearchRow(row, event)) {
@@ -481,7 +471,7 @@
       }
     }
     if (!['Enter',' '].includes(event.key)) return;
-    const radarPoster = event.target.closest?.('.radar-result-poster[data-radar-preview-id]');
+    const radarPoster = event.target.closest?.('[data-radar-preview-id]');
     if (radarPoster && handleRadarPoster(radarPoster)) {
       event.preventDefault();
       event.stopPropagation();
@@ -518,7 +508,7 @@
     match: { viewId: 'matchView', label: '影片导入中心' },
     radar: { viewId: 'radarView', label: '电影雷达' },
     plan: { viewId: 'planView', label: '月度计划' },
-    watched: { viewId: 'watchedView', label: '观影记录' },
+    watched: { viewId: 'watchedView', label: '观看流水' },
     stats: { viewId: 'statsView', label: '观影分析' },
     settings: { viewId: 'settingsView', label: '设置' }
   };
@@ -603,7 +593,7 @@
       return true;
     }
 
-    const radarDetail = event.target.closest?.('#radarView [data-radar-detail], #radarView [data-open-detail]');
+    const radarDetail = event.target.closest?.('#radarView [data-open-detail]');
     if (radarDetail) {
       rememberCurrentSource('radar');
       requestAnimationFrame(syncBackLabel);
@@ -689,10 +679,6 @@
 
   const safeParse = raw => { try { return JSON.parse(raw); } catch { return null; } };
   const readState = () => safeParse(localStorage.getItem(APP_KEY)) || { movies: [], home: { radar: [] } };
-  const normalize = value => String(value || '')
-    .toLowerCase()
-    .normalize('NFKC')
-    .replace(/[\s·・:：,，.。!！?？'"“”‘’()（）\[\]【】_-]+/g, '');
 
   function visibleSource() {
     const map = {
@@ -736,26 +722,6 @@
     if (!movieId) return false;
     const state = readState();
     return Array.isArray(state.movies) && state.movies.some(movie => String(movie?.id || '') === String(movieId));
-  }
-
-  function findRadarMovie(radarId) {
-    const state = readState();
-    const radar = (state?.home?.radar || []).find(item => String(item?.id || '') === String(radarId || ''));
-    if (!radar) return null;
-    const movies = Array.isArray(state.movies) ? state.movies : [];
-    if (radar.tmdbId) {
-      const exact = movies.find(movie => Number(movie?.info?.tmdbId) === Number(radar.tmdbId));
-      if (exact) return exact;
-    }
-    const title = normalize(radar.title);
-    const year = Number(radar.year) || Number(String(radar.releaseDate || '').slice(0,4)) || null;
-    return movies.find(movie => {
-      const mt = normalize(movie?.info?.title);
-      const mo = normalize(movie?.info?.originalTitle);
-      if (!title || (title !== mt && title !== mo)) return false;
-      const my = Number(movie?.info?.year) || Number(String(movie?.info?.releaseDate || '').slice(0,4)) || null;
-      return !year || !my || year === my;
-    }) || null;
   }
 
   function openLocal(movieId, source = '') {
@@ -817,16 +783,6 @@
       event.stopPropagation();
       event.stopImmediatePropagation();
       return openLocal(id, sourceForTrigger(direct));
-    }
-
-    const radarDetail = event.target.closest?.('[data-radar-detail]');
-    if (radarDetail) {
-      const movie = findRadarMovie(radarDetail.dataset.radarDetail);
-      if (!movie?.id) return false;
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      return openLocal(movie.id, 'radar');
     }
 
     return false;

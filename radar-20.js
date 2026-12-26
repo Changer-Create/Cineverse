@@ -1,16 +1,24 @@
 (() => {
   'use strict';
 
+  if (!window.CineverseDomain) return; // The content runtime is also loaded in the admin console.
   const STORAGE_KEY = 'movie-collection-v2';
-  const TMDB_PROXY_URL = 'https://bjjralybdcuczwllxbvo.supabase.co/functions/v1/tmdb-proxy';
+  const TMDB_PROXY_URL = window.CineversePublicConfig?.tmdbProxyUrl || '';
   const TOTAL_TARGET = 20;
   const WANT_TARGET = 10;
   let generating = false;
   let generationRequestId = 0;
-  const radarContext = () => ({ account: window.MovieCloudAccount?.getContext?.() || null, stateVersion: stateGateway()?.getContextVersion?.() || 0 });
+  let accountEpoch = 0;
+  window.addEventListener('cineverse:account-change', () => { accountEpoch++; });
+  const radarContext = () => ({ epoch:accountEpoch, account: window.MovieCloudAccount?.getContext?.() || null, stateVersion: stateGateway()?.getContextVersion?.() || 0 });
   const radarContextActive = context => {
-    const account = window.MovieCloudAccount?.isContextActive;
-    if (context.account && account && !account(context.account)) return false;
+    const api = window.MovieCloudAccount;
+    const now = api?.getContext?.();
+    if (context.account?.userId) {
+      if (!api?.isContextActive?.(context.account)) return false;
+    } else if (now?.userId || context.epoch !== accountEpoch) {
+      return false;
+    }
     return (stateGateway()?.getContextVersion?.() || 0) === context.stateVersion;
   };
 
@@ -46,25 +54,7 @@
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     return state;
   };
-  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-  async function waitForCloudAccount(timeout=2200) {
-    const started = Date.now();
-    while (Date.now() - started < timeout) {
-      if (window.MovieCloudAccount?.syncBeforeReload) return window.MovieCloudAccount;
-      await sleep(50);
-    }
-    return window.MovieCloudAccount || null;
-  }
-  async function syncBeforeReload() {
-    const account = await waitForCloudAccount();
-    if (!account?.syncBeforeReload) return true;
-    try { return await Promise.race([account.syncBeforeReload(), sleep(2600).then(() => false)]); }
-    catch { return false; }
-  }
-  const normalizeText = value => String(value || '')
-    .toLowerCase()
-    .normalize('NFKC')
-    .replace(/[\s·・:：,，.。!！?？'"“”‘’()（）\[\]【】_-]+/g, '');
+  const { radarTitle:normalizeText, radarMatchesMovie, isWatched } = window.CineverseDomain;
   const movieYear = movie => Number(movie?.info?.year) || Number(String(movie?.info?.releaseDate || '').slice(0, 4)) || null;
   const movieKey = movie => {
     const tmdb = Number(movie?.info?.tmdbId) || null;
@@ -76,22 +66,7 @@
     if (tmdb) return `tmdb:${tmdb}`;
     return `title:${normalizeText(radar?.title)}:${Number(radar?.year) || ''}`;
   };
-  const isWatchedMovie = movie => movie?.mediaType !== 'tv' && (
-    movie?.personal?.status === 'watched' ||
-    (movie?.watchHistory || []).some(w => w && !w.sourceSeason)
-  );
-  const matchesRadarToMovie = (radar, movie) => {
-    if (!movie || movie.mediaType === 'tv') return false;
-    if (radar?.tmdbId && movie?.info?.tmdbId && Number(radar.tmdbId) === Number(movie.info.tmdbId)) return true;
-    const rt = normalizeText(radar?.title);
-    const mt = normalizeText(movie?.info?.title);
-    const mo = normalizeText(movie?.info?.originalTitle);
-    if (!rt || !(rt === mt || rt === mo)) return false;
-    const ry = Number(radar?.year) || null;
-    const my = movieYear(movie);
-    return !ry || !my || ry === my;
-  };
-  const alreadyWatched = (radar, movies) => movies.some(m => isWatchedMovie(m) && matchesRadarToMovie(radar, m));
+  const alreadyWatched = (radar, movies) => movies.some(m => isWatched(m) && radarMatchesMovie(radar, m));
 
   function tasteProfile(movies) {
     const counts = new Map();
@@ -107,38 +82,28 @@
     return new Set([...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(x => x[0]));
   }
 
-  function matchScoreForGenres(genres, publicScore, voteCount, prefs) {
-    const overlap = (genres || []).filter(g => prefs.has(g)).length;
-    return Math.max(55, Math.min(98,
-      60 + overlap * 10 + (Number(publicScore) || 0) * 2 + ((Number(voteCount) || 0) >= 1000 ? 3 : 0)
-    ));
-  }
-
   function buildWantCandidates(state, prefs, ignoredKeys) {
     const movies = Array.isArray(state.movies) ? state.movies : [];
     return movies
-      .filter(m => m?.mediaType !== 'tv' && m?.personal?.status === 'want' && m?.info?.title && !isWatchedMovie(m))
+      .filter(m => m?.mediaType !== 'tv' && window.CineverseDomain.wantsMovie(m) && m?.info?.title && !isWatched(m))
       .filter(m => !ignoredKeys.has(movieKey(m)))
       .map((m, index) => {
         const genres = Array.isArray(m?.info?.genres) ? m.info.genres.filter(Boolean) : [];
-        const existingMatch = Number(m?.radar?.matchScore);
-        const score = Number.isFinite(existingMatch) && existingMatch > 0
-          ? existingMatch
-          : Math.max(68, Math.min(96, 72 + genres.filter(g => prefs.has(g)).length * 8 + (m?.personal?.favorite ? 4 : 0)));
+        const weight = genres.filter(g => prefs.has(g)).length + Number(Boolean(m.personal?.favorite));
         return {
-          id: `want-${String(m.id || index).replace(/[^a-zA-Z0-9_-]/g, '')}-${localToday()}`,
+          id: `want-${m.id || index}-${localToday()}`,
           title: m.info.title,
           year: movieYear(m),
           releaseDate: m.info.releaseDate || '',
           meta: [movieYear(m), m.info.runtime ? `${m.info.runtime} 分钟` : null].filter(Boolean).join(' · '),
-          public: m?.radar?.publicReputation != null ? Number(m.radar.publicReputation) : null,
-          match: Math.round(score),
-          badge: '想看优先',
-          kind: score >= 93 ? 'hot' : 'rec',
+          public: window.CineverseDomain.publicScore(m),
+          overview: m.info.overview || '',
+          generated:true, pool:'want', localId:m.id,
+          badge:'想看片单', kind:'rec',
           poster: `p${(index % 4) + 1}`,
           posterUrl: m.info.posterUrl || '',
           category: 'week',
-          reason: '来自你的想看片单：你已经把它标记为「想看」，这次优先把它推到电影雷达前排。',
+          reason: '',
           discoveredAt: localToday(),
           source: '想看片单',
           ignored: false,
@@ -147,13 +112,14 @@
           countries: Array.isArray(m.info.countries) ? m.info.countries : [],
           genres,
           tmdbId: m.info.tmdbId || null,
-          _jitter: Math.random() * 8,
+          _jitter: weight + Math.random(),
         };
       })
-      .sort((a, b) => (b.match + b._jitter) - (a.match + a._jitter));
+      .sort((a, b) => b._jitter - a._jitter);
   }
 
   async function tmdbFetch(path, params = {}) {
+    if (!TMDB_PROXY_URL) throw new Error('在线影片服务尚未配置');
     const res = await fetch(TMDB_PROXY_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -180,21 +146,20 @@
       const title = x.title || x.original_title;
       const year = Number(String(x.release_date || '').slice(0, 4)) || null;
       const genres = (x.genre_ids || []).map(id => genreMap.get(id)).filter(Boolean);
-      const score = matchScoreForGenres(genres, x.vote_average, x.vote_count, prefs);
+      const weight = genres.filter(g=>prefs.has(g)).length;
       const radar = {
         id: `tmdb-week-${x.id}-${localToday()}`,
         title,
         year,
         releaseDate: x.release_date || '',
         meta: [year, poolName].filter(Boolean).join(' · '),
-        public: x.vote_average != null ? Number(x.vote_average) : null,
-        match: score,
-        badge: score >= 90 ? '强烈推荐' : Number(x.vote_average) >= 8.5 ? '高口碑' : '值得关注',
-        kind: score >= 93 ? 'hot' : Number(x.vote_average) >= 9 ? 'good' : 'focus',
+        public: Number(x.vote_average) > 0 && Number(x.vote_count) > 0 ? Number(x.vote_average) : null,
+        votes:Number(x.vote_count) || 0, overview:x.overview || '', originalTitle:x.original_title || '',
+        generated:true, pool:poolName, badge:poolName, kind:'focus', _weight:weight,
         poster: `p${(target.length % 4) + 1}`,
         posterUrl: tmdbImage(x.poster_path, 'w500'),
         category: 'week',
-        reason: `TMDb 自动雷达：${prefs.size ? '与你高评分/收藏作品的类型偏好进行匹配；' : ''}${poolName}热度与公开评分共同排序。`,
+        reason:'',
         discoveredAt: localToday(),
         source: 'TMDb 自动雷达',
         ignored: false,
@@ -210,27 +175,6 @@
       seen.add(key);
       target.push(radar);
     }
-  }
-
-  function previousTmdbFallback(state, seen, ignoredKeys, selectedWantKeys, movies) {
-    const rows = Array.isArray(state?.home?.radar) ? state.home.radar : [];
-    return rows
-      .filter(r => r && r.source === 'TMDb 自动雷达' && !r.ignored && r.title)
-      .filter(r => {
-        const key = radarKey(r);
-        if (seen.has(key) || ignoredKeys.has(key) || selectedWantKeys.has(key)) return false;
-        if (alreadyWatched(r, movies)) return false;
-        seen.add(key);
-        return true;
-      })
-      .map((r, i) => ({
-        ...r,
-        id: `tmdb-week-${r.tmdbId || normalizeText(r.title)}-${localToday()}-fallback-${i}`,
-        category: 'week',
-        discoveredAt: localToday(),
-        source: 'TMDb 自动雷达',
-        ignored: false,
-      }));
   }
 
   async function buildTmdbCandidates(state, prefs, ignoredKeys, selectedWantKeys, needed) {
@@ -255,7 +199,7 @@
     const genreMap = new Map((genreData?.genres || []).map(g => [g.id, g.name]));
     const seen = new Set();
     const all = [];
-    appendTmdbPool(all, seen, trend?.results, '本周趋势', genreMap, prefs, ignoredKeys, selectedWantKeys, movies);
+    appendTmdbPool(all, seen, trend?.results, '本周热门', genreMap, prefs, ignoredKeys, selectedWantKeys, movies);
     appendTmdbPool(all, seen, upcoming?.results, '即将上映', genreMap, prefs, ignoredKeys, selectedWantKeys, movies);
 
     if (all.length < needed) {
@@ -271,16 +215,16 @@
       appendTmdbPool(all, seen, topRated?.results, '高分', genreMap, prefs, ignoredKeys, selectedWantKeys, movies);
     }
 
-    all.sort((a, b) => {
-      const scoreDiff = (b.match || 0) - (a.match || 0);
-      if (scoreDiff) return scoreDiff;
-      return (b.public || 0) - (a.public || 0);
-    });
-
-    if (all.length < needed) {
-      all.push(...previousTmdbFallback(state, seen, ignoredKeys, selectedWantKeys, movies));
+    // Reserve space for both sources. Sort inside each by real genre overlap, then TMDb votes.
+    all.sort((a,b) => b._weight - a._weight || b.votes - a.votes);
+    const future = all.filter(r=>r.releaseDate > localToday());
+    const current = all.filter(r=>!r.releaseDate || r.releaseDate <= localToday());
+    const picks = [];
+    while (picks.length < needed && (future.length || current.length)) {
+      if (current.length) picks.push(current.shift());
+      if (future.length && picks.length < needed) picks.push(future.shift());
     }
-    return all.slice(0, needed);
+    return picks.map(({_weight, ...r})=>r);
   }
 
   function showToast(message, duration = 3600) {
@@ -297,7 +241,7 @@
     const button = document.getElementById('radarAutoUpdateBtn');
     if (button) {
       button.disabled = busy;
-      button.textContent = busy ? '正在生成 20 部…' : '✦ 生成 20 部推荐';
+      button.textContent = busy ? '正在更新…' : '更新本周片单';
     }
   }
 
@@ -306,13 +250,19 @@
     const latest = latestState || {};
     const currentRadar = Array.isArray(latest.home?.radar) ? latest.home.radar : [];
     const ignoredKeys = new Set(currentRadar.filter(r => r?.ignored).map(radarKey));
-    const retained = currentRadar.filter(r => r?.ignored || !isCurrentWeek(r?.discoveredAt));
-    const safeBatch = batch.filter(r => !ignoredKeys.has(radarKey(r))).slice(0, TOTAL_TARGET);
+    const retained = currentRadar.filter(r => r?.ignored || !isCurrentWeek(r?.discoveredAt) ||
+      !(r.generated || (!r.manual && ['TMDb 自动雷达','想看片单'].includes(r.source))));
+    const pinned = new Set(retained.filter(r=>r.manual || isCurrentWeek(r.discoveredAt)).map(radarKey));
+    const safeBatch = batch.filter(r => !ignoredKeys.has(radarKey(r)) && !pinned.has(radarKey(r)) &&
+      !alreadyWatched(r, latest.movies || []) &&
+      (r.pool !== 'want' || latest.movies.some(m => m.id === r.localId && window.CineverseDomain.wantsMovie(m)))
+    ).slice(0, TOTAL_TARGET);
+    if (!safeBatch.length) throw new Error('没有可加入的新影片，已保留原片单。');
     latest.home = { ...(latest.home || {}), radar: [...retained, ...safeBatch] };
     return latest;
   }
 
-  async function generateRadar20({ reload = true } = {}) {
+  async function generateRadar20() {
     if (generating) return;
     const state = readState();
     if (!state) {
@@ -322,7 +272,7 @@
     const requestId = ++generationRequestId;
     const requestContext = radarContext();
     setBusy(true);
-    showToast('正在生成 20 部电影雷达：想看 + TMDb…', 10000);
+    showToast('正在读取本周热门和上映信息…', 10000);
     try {
       const allRadar = Array.isArray(state.home.radar) ? state.home.radar : [];
       const ignoredKeys = new Set(allRadar.filter(r => r?.ignored).map(radarKey));
@@ -333,13 +283,11 @@
       const tmdbNeeded = TOTAL_TARGET - wantSelected.length;
       const tmdbSelected = await buildTmdbCandidates(state, prefs, ignoredKeys, selectedWantKeys, tmdbNeeded);
 
-      if (tmdbSelected.length < tmdbNeeded) {
-        throw new Error(`可用 TMDb 推荐不足：需要 ${tmdbNeeded} 部，目前得到 ${tmdbSelected.length} 部`);
-      }
-
+      if (!tmdbSelected.length && !wantSelected.length) throw new Error('暂时没有可推荐的影片，请稍后重试。');
       const batch = [...wantSelected, ...tmdbSelected].slice(0, TOTAL_TARGET);
       if (requestId !== generationRequestId || !radarContextActive(requestContext)) throw new Error('电影雷达生成结果已过期，未覆盖当前状态');
       const gateway = stateGateway();
+      if (gateway?.matchesStorage?.() === false) throw new Error('片库已在其他页面更新，请刷新后重试。');
       let applied = false;
       const committed = gateway?.update
         ? gateway.update(latest => {
@@ -351,43 +299,19 @@
       if (!committed || (gateway?.update && !applied)) throw new Error('电影雷达生成结果已过期，未覆盖当前状态');
       if (!gateway?.update) writeState(committed);
 
-      sessionStorage.setItem('movie-radar20-last-count', String(batch.length));
-      sessionStorage.setItem('movie-radar20-last-want', String(wantSelected.length));
-      if (reload) {
-        await syncBeforeReload();
-        location.hash = 'radar';
-        location.reload();
-      }
+      const count = committed.home.radar.filter(r=>r.generated && !r.ignored && isCurrentWeek(r.discoveredAt)).length;
+      showToast(`本周片单已更新，共 ${count} 部。`);
+      setBusy(false);
+      window.dispatchEvent(new Event('cineverse:radar-generated'));
     } catch (err) {
       showToast(`电影雷达生成失败：${err?.message || err}`, 6000);
       setBusy(false);
     }
   }
 
-  function injectStyles() {
-    if (document.getElementById('radar-20-layout')) return;
-    const style = document.createElement('style');
-    style.id = 'radar-20-layout';
-    style.textContent = `
-      @media (min-width:1181px){
-        .radar-page-grid{gap:10px!important;padding:14px!important}
-        .radar-result-body{padding:10px!important}
-        .radar-result-title{font-size:var(--text-card)!important}
-        .radar-result-meta{font-size:var(--text-caption)!important}
-        .radar-score-row{gap:5px!important;margin-top:8px!important}
-        .radar-score-box{padding:6px!important}
-        .radar-score-box b{font-size:var(--text-card)!important}
-        .radar-reason{min-height:48px!important;margin-top:8px!important;font-size:var(--text-body)!important;line-height:1.75!important}
-        .radar-card-actions{gap:5px!important;margin-top:8px!important}
-        .radar-card-actions button{padding:6px 4px!important;font-size:var(--text-control)!important}
-      }
-    `;
-    document.head.appendChild(style);
-  }
-
   function wireControls() {
     const updateButton = document.getElementById('radarAutoUpdateBtn');
-    if (updateButton) updateButton.textContent = '✦ 生成 20 部推荐';
+    if (updateButton) updateButton.textContent = '更新本周片单';
 
     document.addEventListener('click', event => {
       const button = event.target.closest?.('#radarAutoUpdateBtn');
@@ -399,6 +323,5 @@
     }, true);
   }
 
-  injectStyles();
   wireControls();
 })();

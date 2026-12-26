@@ -37,7 +37,7 @@ module.exports = async function responsiveChecks({ page, check, fixture }) {
     await settle();
     const y=(await node('.lib-card').boundingBox()).y;
     check(`${width} library first card visible`,y>0&&y<=(width===320?460:550),String(y));
-    check(`${width} navigation has seven named destinations`,await page.locator('.nav a[data-short][aria-label]:visible').count()===7);
+    check(`${width} navigation has five named destinations`,await page.locator('.nav a[data-short][aria-label]:visible').count()===5);
     check(`${width} account reachable`,await node('.profile').isVisible());
     await click('#libraryMoreBtn');
     await click('#multiBtn');
@@ -84,6 +84,9 @@ module.exports = async function responsiveChecks({ page, check, fixture }) {
   await navigate('library');
   check('return keeps selection',await node(select).isChecked()&&await page.locator('.lib-select:checked').count()===1);
   await click('[data-batch-status="watched"]');
+  check('batch click alone writes no invented date',JSON.stringify(await counts())===JSON.stringify(before));
+  await node('#batchWatchDate').fill('2026-09-03');
+  await click('#batchWatchForm [type=submit]');
   const after=await counts();
   check('only the chosen movie gained a record',after.every((row,i)=>row[0]===target?row[1]===1&&row[3]==='watched':JSON.stringify(row)===JSON.stringify(before[i])));
   await click('#batchCount');
@@ -143,6 +146,7 @@ module.exports = async function responsiveChecks({ page, check, fixture }) {
     [1100,420,'.profile','.movie-account-body','.movie-auth-submit']
   ]){
     await resize(w,h);
+    if (open==='#bugFeedbackBtn') await click('.profile');
     await node(open).focus();
     await page.keyboard.press('Enter');
     await node(body).waitFor();
@@ -155,20 +159,18 @@ module.exports = async function responsiveChecks({ page, check, fixture }) {
     },submit);
     check(submit+' reached by scrolling',await reached.jsonValue());
     await page.keyboard.press('Escape');
-    check(open+' regains focus',await node(open).evaluate(el=>el===document.activeElement));
+    check(open+' regains focus',await node(open==='#bugFeedbackBtn'?'.profile':open).evaluate(el=>el===document.activeElement));
   }
   await page.evaluate(()=>window.CineverseStateGateway.update(state=>{state.movies=[]},{source:'test',persist:false}));
   check('no unusable random choice in empty library',!(await node('#watchTonight').isVisible()));
   await navigate('library');
   check('empty library offers add and import',await page.locator('#libraryEmpty button:visible').count()===2);
-  for (const [action,dialog,close] of [
-    ['addMovieBtn','#movieModal','#movieCancelBtn'],
-    ['libraryDoubanImportBtn','#libraryDoubanImportDialog','.library-douban-modal-close']
-  ]){
-    await click(`#libraryEmpty [data-library-action="${action}"]`);
-    await node(dialog).waitFor();
-    check(action+' opens from the empty library',await node(dialog).isVisible());
-    await click(close);
-    await node(dialog).waitFor({state:'hidden'});
-  }
+  await click('#libraryEmpty [data-library-action="addMovieBtn"]');
+  await node('#movieModal').waitFor();
+  check('manual add opens from the empty library',await node('#movieModal').isVisible());
+  await click('#movieCancelBtn');
+  await node('#movieModal').waitFor({state:'hidden'});
+  await click('#libraryEmpty [data-library-action="batchTmdbBtn"]');
+  await node('#matchView').waitFor();
+  check('empty library opens the shared import center',await node('#doubanPanel').isVisible());
 };

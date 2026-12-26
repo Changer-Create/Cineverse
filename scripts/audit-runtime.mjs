@@ -9,7 +9,9 @@ const retired = [
   'cloud-pending-memory.js', 'global-tmdb-search-v1.js',
   'library-card-actions-v2.js', 'library-display-experience-v1.js',
   'library-filter-controls-v3.js', 'library-filter-experience-v1.js',
-  'library-filter-experience-v2.js', 'radar-experience-v2.js', 'rating-sync-v2.js'
+  'library-filter-experience-v2.js', 'radar-experience-v2.js', 'rating-sync-v2.js',
+  'status-model-v3.js', 'library-douban-import-dialog-v1.js', 'feedback-sidebar-entry-v1.js',
+  'stats-watch-integration.js', 'home-radar-detail-navigation-v2.js', 'home-random-overview-v2.js'
 ];
 const failures = [];
 const localAsset = /(?:src|href)=["']([^"']+\.(?:js|css)(?:\?[^"']*)?)["']/g;

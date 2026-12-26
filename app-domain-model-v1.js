@@ -47,8 +47,28 @@
     return legacy != null && legacy > 0 ? legacy : null;
   };
 
+  // Movie and TV identifiers belong to separate namespaces. Never use a title to override a known ID.
+  const radarTitle = value => String(value || '').toLowerCase().normalize('NFKC')
+    .replace(/[\s·・:：,，.。!！?？'"“”‘’()（）\[\]【】_-]+/g, '');
+  function radarMatchesMovie(item, movie) {
+    if (!item || !movie || movie.mediaType === 'tv') return false;
+    if (item.localId) return movie.id === item.localId;
+    const info = movie.info || {};
+    if (item.tmdbId && info.tmdbId) return Number(item.tmdbId) === Number(info.tmdbId);
+    const title = radarTitle(item.title);
+    if (!title || (title !== radarTitle(info.title) && title !== radarTitle(info.originalTitle))) return false;
+    const year = Number(item.year) || Number(String(item.releaseDate || '').slice(0,4));
+    const localYear = Number(info.year) || Number(String(info.releaseDate || '').slice(0,4));
+    return !year || !localYear || year === localYear;
+  }
   const hasPlan = (movie, month) => (movie?.plans || []).some(plan => !month || plan.month === month);
   const getPlan = (movie, month) => (movie?.plans || []).find(plan => plan.month === month);
+  const editablePlan = (movie, month) => {
+    const plans = movie?.plans || [];
+    const planned = plans.filter(p=>p.status === 'planned').sort((a,b)=>a.month.localeCompare(b.month));
+    return planned.find(p=>p.month === month) || planned.find(p=>p.month > month) ||
+      getPlan(movie, month) || planned.at(-1);
+  };
   const planEntries = (state, month) => moviesOf(state).flatMap(movie =>
     (movie.plans || []).filter(plan => plan.month === month).map(plan => ({ movie, plan }))
   );
@@ -59,25 +79,54 @@
 
   const mediaTypeLabel = movie => movie?.mediaType === 'tv' ? '剧集' : movie?.mediaType === 'unknown' ? '待识别' : '电影';
   const mediaTypeIcon = movie => movie?.mediaType === 'tv' ? '📺' : movie?.mediaType === 'unknown' ? '◌' : '🎬';
-  const displayStatus = (movie, month) => {
-    const status = movie?.personal?.status || 'want';
-    if (movie?.mediaType === 'tv') {
-      if (status === 'watching') return ['watching', '在看'];
-      if (status === 'watched') return ['watched', '已看完'];
-      if (status === 'paused') return ['paused', '暂停'];
-      if (status === 'dropped') return ['dropped', '弃剧'];
-      if (hasPlan(movie, month)) return ['planned', '已计划'];
-      return ['want', '想看'];
-    }
-    if (status === 'watched') return ['watched', '已看'];
-    if (hasPlan(movie, month)) return ['planned', '已计划'];
-    if (status === 'follow') return ['follow', '关注'];
-    return ['want', '想看'];
+  const wantsMovie = movie => movie?.personal?.want ?? ['want','follow'].includes(movie?.personal?.status);
+  const isWatched = movie => movie?.personal?.status === 'watched' ||
+    (Boolean(movie?.watchHistory?.length) && !['watching','paused','dropped'].includes(movie?.personal?.status));
+  const displayStatus = movie => {
+    const status = movie?.personal?.status;
+    if (status === 'watching') return ['watching', '在看'];
+    if (status === 'paused') return ['paused', '暂停'];
+    if (status === 'dropped') return ['dropped', '弃剧'];
+    if (isWatched(movie)) return ['watched', movie?.mediaType === 'tv' ? '已看完' : '看过'];
+    return ['unwatched', '未看'];
+  };
+  const progressLabel = movie => {
+    const {season, episode} = movie.personal?.progress || {};
+    return [displayStatus(movie)[1], Number(season) > 0 && `第 ${Number(season)} 季`,
+      Number(episode) > 0 && `第 ${Number(episode)} 集`].filter(Boolean).join(' · ');
   };
 
   const isSeasonSourceWatch = (movie, watch) => movie?.mediaType === 'tv'
     && Number(watch?.sourceSeason) > 0
     && Boolean(watch?.sourceDoubanId || String(watch?.venue || '').includes('豆瓣'));
+  // Old libraries used 0 as the unscored value. Only explicit actions change ratings.
+  const personalScore = value => {
+    const n = Number(value);
+    return Number.isFinite(n) && n > 0 && n <= 10 ? n : null;
+  };
+  const newestWatches = movie => [...(movie?.watchHistory || [])].reverse().sort((a,b) =>
+    String(b.date || '').localeCompare(String(a.date || '')));
+  const latestSession = movie => newestWatches(movie).find(w => !isSeasonSourceWatch(movie,w));
+  function refreshRating(movie) {
+    movie.personal.rating = personalScore(latestSession(movie)?.rating);
+  }
+  function editRating(movie, value) {
+    const rating = personalScore(value);
+    if (movie.personal.rating === rating) return;
+    const latest = latestSession(movie);
+    if (latest) latest.rating = rating;
+    movie.personal.rating = rating;
+  }
+  function removeMovie(state, id) {
+    state.movies = state.movies.filter(m => m.id !== id);
+    if (Array.isArray(state.home?.featured)) state.home.featured = state.home.featured.filter(key => key !== id);
+    const center = state.tmdbMatchCenter;
+    if (center) {
+      center.rows = (center.rows || []).filter(row => row.movieId !== id);
+      center.resumeIds = (center.resumeIds || []).filter(key => key !== id);
+      center.paused = center.resumeIds.length > 0;
+    }
+  }
   const posterHue = movie => [...String(movie?.info?.title || '')]
     .reduce((hue, character) => (hue + character.charCodeAt(0) * 7) % 360, 0);
   const metrics = (state, { year, month }) => {
@@ -93,7 +142,7 @@
     return {
       yearWatched: current.size,
       prevYearWatched: previous.size,
-      want: movies.filter(movie => movie.personal?.status === 'want').length,
+      want: movies.filter(wantsMovie).length,
       plans: plans.length,
       done: plans.filter(plan => plan.status === 'completed').length,
       total: movies.length
@@ -101,7 +150,8 @@
   };
 
   window.CineverseDomain = Object.freeze({
-    publicScore, tmdbSourceKey, setTmdbAssociation, moviesOf, uniq, uniqBy, hasPlan, getPlan, planEntries, watchEntries,
-    mediaTypeLabel, mediaTypeIcon, displayStatus, isSeasonSourceWatch, posterHue, metrics
+    personalScore, newestWatches, latestSession, refreshRating, editRating, removeMovie,
+    radarTitle, radarMatchesMovie, publicScore, tmdbSourceKey, setTmdbAssociation, moviesOf, uniq, uniqBy, hasPlan, getPlan, editablePlan, planEntries, watchEntries,
+    mediaTypeLabel, mediaTypeIcon, displayStatus, wantsMovie, isWatched, progressLabel, isSeasonSourceWatch, posterHue, metrics
   });
 })();

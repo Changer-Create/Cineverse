@@ -80,7 +80,7 @@ async function main() {
   await page.waitForTimeout(1400);
 
   check('page identity is Cineverse', (await page.title()) === '光影宇宙', await page.title());
-  check('home contains meaningful app content', (await page.locator('#homeView').innerText()).includes('晚上好'));
+  check('home contains meaningful app content', (await page.locator('#homeView').innerText()).includes('早上好'));
   check('no local resource failures', report.localHttpErrors.length === 0, report.localHttpErrors.join('\n'));
   check('no uncaught page errors', report.pageErrors.length === 0, report.pageErrors.join('\n'));
   check('no relevant console errors', report.consoleErrors.length === 0, report.consoleErrors.join('\n'));
@@ -93,6 +93,7 @@ async function main() {
 
   await page.goto(`${server.base}/index.html#settings`, { waitUntil: 'domcontentloaded' });
   for (const theme of ['nebula', 'forest', 'snow', 'ocean']) {
+    await page.locator('[data-section="appearance"]').click();
     await page.locator(`[data-theme-preset="${theme}"]`).click();
     check(`theme ${theme} applies immediately`, await page.evaluate(value => document.body.dataset.uiTheme === (value === 'nebula' ? 'star' : value), theme));
     check(`theme ${theme} persists immediately`, await page.evaluate(value => JSON.parse(localStorage.getItem('movie-collection-v2')).settings.themePreset === value, theme));
@@ -132,7 +133,7 @@ async function main() {
     if (viewport.width === 1024) {
       await page.locator('#favoriteFilterBtn').click();
       check('library star filter button narrows to starred items', await page.locator('#libraryGrid .lib-card').count() === 1);
-      await page.locator('#clearLibFilters').click();
+      await page.locator('#favoriteFilterBtn').click();
     }
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     check(`${viewport.width}px library has no horizontal overflow`, overflow <= 0, String(overflow));

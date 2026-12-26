@@ -1,7 +1,7 @@
 (() => {
   'use strict';
 
-  const TMDB_PROXY_URL='https://bjjralybdcuczwllxbvo.supabase.co/functions/v1/tmdb-proxy';
+  const TMDB_PROXY_URL=window.CineversePublicConfig?.tmdbProxyUrl || '';
   const nativeFetch=window.fetch.bind(window);
   const aliasCache=new Map();
 
@@ -12,7 +12,7 @@
 
   function requestMeta(input,init){
     const url=typeof input==='string'?input:(input instanceof URL?input.href:input?.url||'');
-    if(url!==TMDB_PROXY_URL) return null;
+    if(!TMDB_PROXY_URL || url!==TMDB_PROXY_URL) return null;
     const body=init?.body;
     if(typeof body!=='string') return null;
     try{

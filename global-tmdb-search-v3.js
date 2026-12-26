@@ -5,16 +5,15 @@
   window.__CINEVERSE_GLOBAL_TMDB_SEARCH_V3__ = true;
 
   const APP_KEY = 'movie-collection-v2';
-  const PROXY_URL = 'https://bjjralybdcuczwllxbvo.supabase.co/functions/v1/tmdb-proxy';
+  const PROXY_URL = window.CineversePublicConfig?.tmdbProxyUrl || '';
   const LIMIT = 6;
-  const PLACEHOLDER = '搜索电影、剧集，点击Enter确认';
+  const PLACEHOLDER = '搜索片库与在线影片';
   const bundleCache = new Map();
 
   let requestSeq = 0;
   let lastResults = [];
   let activeIndex = -1;
-  let pendingExternalWatch = null;
-  let replayingNativeWatch = false;
+  let planDate = '';
   let busyAction = false;
 
   const $ = id => document.getElementById(id);
@@ -33,12 +32,6 @@
     : (item?.original_title || item?.original_name || item?.info?.originalTitle || '');
   const dateOf = item => String(item?.release_date || item?.first_air_date || item?.info?.releaseDate || item?.info?.firstAirDate || '');
   const yearOf = item => String(item?.info?.year || dateOf(item)).slice(0, 4);
-  const localToday = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-
   function toast(message, duration = 3600) {
     const el = $('toast');
     if (!el) return;
@@ -104,14 +97,14 @@
     const input = $('globalSearch');
     const search = input?.closest('.search');
     if (!input || !search) return null;
-    input.setAttribute('aria-label','搜索电影、剧集，按回车确认');
+    input.setAttribute('aria-label','搜索片库与在线影片');
     const compact = matchMedia('(max-width:680px)');
     const setPlaceholder = () => { input.placeholder = compact.matches ? '搜索电影、剧集' : PLACEHOLDER; };
     setPlaceholder();
     compact.addEventListener('change',setPlaceholder);
     input.autocomplete = 'off';
     input.setAttribute('aria-autocomplete', 'list');
-    input.setAttribute('aria-expanded', 'false');
+    if (!input.hasAttribute('aria-expanded')) input.setAttribute('aria-expanded', 'false');
 
     let wrap = search.parentElement?.classList.contains('cv-global-search-wrap') ? search.parentElement : null;
     if (!wrap) {
@@ -134,6 +127,7 @@
   }
 
   async function tmdbFetch(path, params = {}) {
+    if (!PROXY_URL) throw new Error('在线影片服务尚未配置');
     const res = await fetch(PROXY_URL, {
       method:'POST',
       headers:{'Content-Type':'application/json'},
@@ -147,6 +141,7 @@
 
   function localMatch(result, state = readState()) {
     const movies = Array.isArray(state.movies) ? state.movies : [];
+    if (result?.localId) return movies.find(m => m.id === result.localId) || null;
     const type = mediaTypeOf(result);
     const tmdbId = Number(result?.id ?? result?.info?.tmdbId);
     if (tmdbId) {
@@ -158,6 +153,7 @@
     const ry = yearOf(result);
     return movies.find(movie => {
       if (mediaTypeOf(movie) !== type) return false;
+      if (tmdbId && movie.info?.tmdbId && Number(movie.info.tmdbId) !== tmdbId) return false;
       const mt = normalize(movie?.info?.title);
       const mo = normalize(movie?.info?.originalTitle);
       const titleMatch = (rt && [mt, mo].includes(rt)) || (ro && [mt, mo].includes(ro));
@@ -168,10 +164,7 @@
   }
 
   function localStatus(movie) {
-    const status = movie?.personal?.status;
-    if (status === 'watched') return '看过';
-    if (status === 'watching') return '在看';
-    return '想看';
+    return window.CineverseDomain.displayStatus(movie)[1];
   }
 
   function setExpanded(value) {
@@ -179,6 +172,7 @@
   }
 
   function closeDrop() {
+    requestSeq += 1;
     const drop = $('globalTmdbSearchDrop');
     if (drop) drop.classList.add('hidden');
     activeIndex = -1;
@@ -198,9 +192,9 @@
   function makePoster(result) {
     const poster = document.createElement('div');
     poster.className = 'cv-global-search-poster';
-    if (result?.poster_path) {
+    if (result?.poster_path || result?.info?.posterUrl) {
       const img = document.createElement('img');
-      img.src = `https://image.tmdb.org/t/p/w92${result.poster_path}`;
+      img.src = result?.info?.posterUrl || `https://image.tmdb.org/t/p/w92${result.poster_path}`;
       img.alt = '';
       img.loading = 'lazy';
       poster.appendChild(img);
@@ -221,21 +215,28 @@
     return btn;
   }
 
-  function renderResults(results = lastResults) {
+  function renderResults(results = lastResults, message = '找不到作品？') {
     const ui = ensureUi();
     if (!ui) return;
     ui.drop.innerHTML = '';
     const state = readState();
-    if (!results.length) {
-      showStatus('没有找到匹配的电影或剧集，可以尝试中文名、原名或其他关键词。', true);
-      return;
-    }
-
+    let group = '';
+    const heading = label => {
+      const title = document.createElement('strong');
+      title.className = 'search-group';
+      title.textContent = label;
+      ui.drop.appendChild(title);
+    };
+    if (!results.length) heading('没有找到同名作品');
     results.forEach((result, index) => {
       const local = localMatch(result, state);
       const row = document.createElement('div');
       row.className = 'cv-global-search-result';
       row.dataset.searchResultIndex = String(index);
+      if (local) row.dataset.localId = local.id;
+      if (planDate) row.dataset.planDate = planDate;
+      const nextGroup = local ? '我的影视库' : '在线影片';
+      if (nextGroup !== group) { heading(nextGroup); group = nextGroup; }
       row.setAttribute('role', 'option');
       row.setAttribute('aria-selected', 'false');
       row.appendChild(makePoster(result));
@@ -258,7 +259,7 @@
       meta.textContent = [
         original && normalize(original) !== normalize(titleOf(result)) ? original : '',
         yearOf(result) || '年份未知',
-        `TMDb ${result.id}`
+        local ? (local.info.directors || []).slice(0,2).join(' / ') : ''
       ].filter(Boolean).join(' · ');
       main.append(title, meta);
       if (local) {
@@ -272,15 +273,26 @@
       const actions = document.createElement('div');
       actions.className = 'cv-global-search-actions';
       const current = local?.personal?.status || '';
-      actions.appendChild(actionButton('想看', result, 'want', current === 'want'));
-      actions.appendChild(actionButton('看过', result, 'watched', current === 'watched'));
+      actions.appendChild(actionButton(window.CineverseDetail.wantsMovie(local) ? '已想看' : '想看', result, 'want', window.CineverseDetail.wantsMovie(local)));
+      actions.appendChild(actionButton(current === 'watched' ? '再记一次' : '看过', result, 'watched', current === 'watched'));
+      actions.appendChild(actionButton('加入计划', result, 'plan'));
       row.appendChild(actions);
       ui.drop.appendChild(row);
     });
 
     const footer = document.createElement('div');
     footer.className = 'cv-global-search-footer';
-    footer.textContent = `点击作品查看详情 · 显示前 ${results.length} 条 · 数据来自 TMDb`;
+    footer.textContent = message;
+    const manual = document.createElement('button');
+    manual.type = 'button';
+    manual.textContent = '手动添加';
+    manual.addEventListener('click', () => {
+      closeDrop();
+      $('addMovieBtn').click();
+      $('movieTitleInput').value = ui.input.value.trim();
+      $('tmdbMovieQuery').value = ui.input.value.trim();
+    });
+    footer.appendChild(manual);
     ui.drop.appendChild(footer);
     ui.drop.classList.remove('hidden');
     activeIndex = -1;
@@ -288,9 +300,7 @@
   }
 
   function resultForAction(button) {
-    const id = Number(button?.dataset?.tmdbSearchId);
-    const type = button?.dataset?.tmdbSearchType;
-    return lastResults.find(item => Number(item?.id) === id && mediaTypeOf(item) === type) || null;
+    return resultForRow(button.closest('.cv-global-search-result'));
   }
 
   function resultForRow(row) {
@@ -316,17 +326,31 @@
     const query = ui.input.value.trim();
     if (!query) { closeDrop(); return; }
     const seq = ++requestSeq;
-    showStatus('正在搜索 TMDb…');
+    const state = readState();
+    const term = normalize(query);
+    const local = (state.movies || []).filter(m => term && [m.info.title, m.info.originalTitle, ...(m.info.directors || []), ...(m.personal.tags || [])]
+      .some(name => normalize(name).includes(term))).sort((a,b) => Number(normalize(b.info.title) === term) - Number(normalize(a.info.title) === term))
+      .slice(0,LIMIT).map(m => ({...m, localId:m.id, id:m.info.tmdbId || 0}));
+    lastResults = local;
+    if (local.length) renderResults(local, '正在搜索在线影片…');
+    else showStatus('正在搜索在线影片…');
     try {
-      const state = readState();
       const language = state?.settings?.tmdbLanguage || 'zh-CN';
       const data = await tmdbFetch('/search/multi', { query, include_adult:false, language, page:1 });
       if (seq !== requestSeq) return;
-      lastResults = (data.results || []).filter(item => ['movie', 'tv'].includes(item?.media_type)).slice(0, LIMIT);
+      const online = (data.results || []).filter(item => ['movie', 'tv'].includes(item?.media_type) && item.id);
+      const seen = new Set(local.map(item => item.localId));
+      for (const result of online) {
+        const match = localMatch(result, state);
+        if (match && !seen.has(match.id) && local.length < LIMIT) {
+          local.push({...match, localId:match.id, id:match.info.tmdbId || 0});
+          seen.add(match.id);
+        }
+      }
+      lastResults = [...local, ...online.filter(item => !seen.has(localMatch(item, state)?.id)).slice(0, LIMIT)];
       renderResults();
     } catch (error) {
-      if (seq !== requestSeq) return;
-      showStatus(String(error?.message || error || 'TMDb 搜索失败，请稍后重试。'), true);
+      if (seq === requestSeq) renderResults(local, '在线服务暂不可用，仍可查询片库或手动添加。');
     }
   }
 
@@ -351,8 +375,12 @@
     const creditsPath = type === 'tv' ? `/tv/${result.id}/aggregate_credits` : `/movie/${result.id}/credits`;
     const promise = Promise.all([
       tmdbFetch(detailPath, { language }),
-      tmdbFetch(creditsPath, { language })
-    ]).then(([detail, credits]) => ({ type, detail, credits, result }));
+      tmdbFetch(creditsPath, { language }).catch(() => ({}))
+    ]).then(([detail, credits]) => {
+      if (!detail || detail.id !== Number(result.id) || (credits?.id != null && credits.id !== detail.id))
+        throw new Error('返回的作品编号不一致，请重新搜索');
+      return { type, detail, credits, result };
+    });
     bundleCache.set(key, promise);
     try {
       return await promise;
@@ -380,220 +408,44 @@
     return Number(bundle.detail?.runtime) || null;
   }
 
-  function setValue(id, value) {
-    const el = $(id);
-    if (el) el.value = value == null ? '' : String(value);
-  }
-
-  function fillMovieModal(bundle, status) {
-    const { type, detail, result } = bundle;
-    const title = type === 'tv' ? (detail.name || titleOf(result)) : (detail.title || titleOf(result));
-    const original = type === 'tv' ? (detail.original_name || originalTitleOf(result)) : (detail.original_title || originalTitleOf(result));
-    const release = type === 'tv' ? (detail.first_air_date || dateOf(result)) : (detail.release_date || dateOf(result));
-    const poster = detail.poster_path
-      ? `https://image.tmdb.org/t/p/w500${detail.poster_path}`
-      : (result.poster_path ? `https://image.tmdb.org/t/p/w500${result.poster_path}` : '');
-
-    const typeInput = $('movieMediaTypeInput');
-    if (typeInput) {
-      typeInput.value = type;
-      typeInput.dispatchEvent(new Event('change', { bubbles:true }));
-    }
-    setValue('movieTitleInput', title);
-    setValue('movieOriginalTitleInput', original);
-    setValue('movieYearInput', String(release || '').slice(0, 4));
-    setValue('movieReleaseDateInput', release || '');
-    setValue('movieLastAirDateInput', type === 'tv' ? (detail.last_air_date || '') : '');
-    setValue('movieRuntimeInput', bundleRuntime(bundle) || '');
-    setValue('movieSeasonsInput', type === 'tv' ? (detail.number_of_seasons ?? '') : '');
-    setValue('movieEpisodesInput', type === 'tv' ? (detail.number_of_episodes ?? '') : '');
-    setValue('movieTvStatusInput', type === 'tv' ? (detail.status || '') : '');
-    setValue('movieTmdbIdInput', detail.id || result.id);
-    setValue('movieDirectorInput', bundleCreators(bundle).join(' / '));
-    setValue('movieCountryInput', countryNames(detail).join(' / '));
-    setValue('movieGenresInput', (detail.genres || []).map(x => x?.name).filter(Boolean).join(' / '));
-    setValue('movieOverviewInput', detail.overview || '');
-    setValue('moviePosterInput', poster);
-    setValue('movieRatingInput', '');
-    setValue('movieTagsInput', '');
-    setValue('tmdbMovieQuery', title);
-    const statusInput = $('movieStatusInput');
-    if (statusInput) statusInput.value = status;
-  }
-
-  function triggerCoreEdit(movieId) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.editId = movieId;
-    btn.style.display = 'none';
-    document.body.appendChild(btn);
-    btn.click();
-    btn.remove();
-  }
-
-  function triggerCoreDetail(movieId) {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.dataset.openDetail = movieId;
-    btn.style.display = 'none';
-    document.body.appendChild(btn);
-    btn.click();
-    btn.remove();
-  }
-
-  async function waitForModal(open, timeout = 2500) {
-    const started = Date.now();
-    while (Date.now() - started < timeout) {
-      if (Boolean($('movieModal')?.open) === open) return true;
-      await wait(20);
-    }
-    return false;
-  }
-
-  async function createOrUpdateViaCore(result, status, bundle = null) {
-    let local = localMatch(result);
-    document.documentElement.classList.add('cv-search-silent-add');
-    try {
-      if (local) {
-        if (local.personal?.status === status) return local;
-        triggerCoreEdit(local.id);
-        await waitForModal(true);
-        const statusInput = $('movieStatusInput');
-        if (statusInput) statusInput.value = status;
-      } else {
-        const add = $('addMovieBtn');
-        if (!add) throw new Error('添加影片入口不可用');
-        const resolved = bundle || await fetchBundle(result);
-        add.click();
-        await waitForModal(true);
-        fillMovieModal(resolved, status);
-      }
-      const form = $('movieForm');
-      if (!form) throw new Error('添加影片表单不可用');
-      form.requestSubmit();
-      await waitForModal(false);
-      await wait(30);
-      local = localMatch(result);
-      if (!local) throw new Error('影片保存后未能在影视库中找到');
-      return local;
-    } finally {
-      document.documentElement.classList.remove('cv-search-silent-add');
-    }
-  }
-
-  async function applyStatus(result, status, sourceButton) {
-    if (!result || busyAction) return;
-    if (status === 'watched') {
-      const local = localMatch(result);
-      if (local) {
-        closeDrop();
-        triggerCoreDetail(local.id);
-        await wait(20);
-        $('detailAddWatchBtn')?.click();
-      } else {
-        busyAction = true;
-        if (sourceButton) { sourceButton.disabled = true; sourceButton.textContent = '载入…'; }
-        try {
-          const bundle = await fetchBundle(result);
-          pendingExternalWatch = { result, bundle };
-          closeDrop();
-          openExternalWatch(result);
-        } catch (err) {
-          toast(`无法打开观看记录：${err?.message || err}`);
-        } finally {
-          busyAction = false;
-          if (sourceButton?.isConnected) {
-            sourceButton.disabled = false;
-            sourceButton.textContent = '看过';
-          }
-        }
-      }
-      return;
-    }
-
-    busyAction = true;
-    if (sourceButton) { sourceButton.disabled = true; sourceButton.textContent = '保存中…'; }
-    try {
-      await createOrUpdateViaCore(result, status);
-      toast(`《${titleOf(result)}》已设为「${status === 'watching' ? '在看' : '想看'}」`);
-      renderResults();
-    } catch (err) {
-      toast(`保存失败：${err?.message || err}`);
-    } finally {
-      busyAction = false;
-    }
-  }
-
-  function watchTitleEl() {
-    return $('watchModal')?.querySelector('.modal-head h3') || null;
-  }
-
-  function restoreWatchTitle() {
-    const title = watchTitleEl();
-    if (title) title.textContent = '记录一次观看';
-  }
-
-  function openExternalWatch(result, values = null) {
-    const modal = $('watchModal');
-    if (!modal) {
-      toast('观看记录模块不可用');
-      pendingExternalWatch = null;
-      return;
-    }
-    const title = watchTitleEl();
-    if (title) title.textContent = `记录一次观看 · 《${titleOf(result)}》`;
-    setValue('watchDateInput', values?.date || localToday());
-    setValue('watchRatingInput', values?.rating ?? '');
-    setValue('watchVenueInput', values?.venue || '');
-    setValue('watchNoteInput', values?.note || '');
-    if (!modal.open) modal.showModal();
-  }
-
-  async function commitExternalWatch(event) {
-    if (!pendingExternalWatch || replayingNativeWatch) return false;
-    event.preventDefault();
-    event.stopPropagation();
-    event.stopImmediatePropagation();
-
-    const record = {
-      date:$('watchDateInput')?.value || localToday(),
-      rating:$('watchRatingInput')?.value ?? '',
-      venue:$('watchVenueInput')?.value || '',
-      note:$('watchNoteInput')?.value || ''
+  function modelFromBundle({type, detail, result, credits}) {
+    const releaseDate = detail.first_air_date || detail.release_date || dateOf(result);
+    return {
+      type, source:'search', tmdbId:detail.id || result.id,
+      title:detail.name || detail.title || titleOf(result),
+      originalTitle:detail.original_title || detail.original_name || originalTitleOf(result),
+      releaseDate, year:releaseDate.slice(0, 4), lastAirDate:detail.last_air_date,
+      numberOfSeasons:detail.number_of_seasons, numberOfEpisodes:detail.number_of_episodes,
+      tvStatus:detail.status, creators:bundleCreators({type,detail,credits}), countries:countryNames(detail),
+      genres:(detail.genres || []).map(g => g.name), runtime:bundleRuntime({type, detail}),
+      overview:detail.overview || '', posterUrl:detail.poster_path ? `https://image.tmdb.org/t/p/w500${detail.poster_path}` : ''
     };
-    const pending = pendingExternalWatch;
-    pendingExternalWatch = null;
-    $('watchModal')?.close();
-    restoreWatchTitle();
-    busyAction = true;
-    try {
-      const local = await createOrUpdateViaCore(pending.result, 'want', pending.bundle);
-      triggerCoreDetail(local.id);
-      await wait(30);
-      setValue('watchDateInput', record.date);
-      setValue('watchRatingInput', record.rating);
-      setValue('watchVenueInput', record.venue);
-      setValue('watchNoteInput', record.note);
-      replayingNativeWatch = true;
-      try {
-        $('watchForm')?.requestSubmit();
-      } finally {
-        replayingNativeWatch = false;
-      }
-    } catch (err) {
-      toast(`保存观看记录失败：${err?.message || err}`);
-      pendingExternalWatch = pending;
-      openExternalWatch(pending.result, record);
-    } finally {
-      busyAction = false;
-    }
-    return true;
   }
 
-  function clearExternalWatch() {
-    if (replayingNativeWatch) return;
-    pendingExternalWatch = null;
-    restoreWatchTitle();
+  async function applyStatus(result, status, button) {
+    if (!result || busyAction) return;
+    const seq = requestSeq;
+    const local = localMatch(result);
+    const action = status === 'watched' ? 'watch' : status;
+    busyAction = true;
+    const label = button.textContent;
+    button.disabled = true;
+    button.textContent = '读取中…';
+    try {
+      const model = local ? {localId:local.id} : modelFromBundle(await fetchBundle(result));
+      if (seq !== requestSeq) return;
+      if (action !== 'want') closeDrop();
+      window.CineverseLibrary.collectExternalDetail(model, action, {
+        date:planDate, stay:true, wanted:!window.CineverseDetail.wantsMovie(local)
+      });
+      if (action === 'want') renderResults();
+    } catch (err) {
+      toast(`未能读取资料，请重试。${err?.message || ''}`);
+    } finally {
+      busyAction = false;
+      button.disabled = false;
+      button.textContent = label;
+    }
   }
 
   function openLocalRow(row) {
@@ -601,7 +453,8 @@
     const local = result && localMatch(result);
     if (!local?.id) return false;
     closeDrop();
-    triggerCoreDetail(local.id);
+    window.CineverseDetailRouter?.openLocal?.(local.id);
+    if (!window.CineverseDetailRouter?.openLocal) location.hash = 'detail/' + encodeURIComponent(local.id);
     return true;
   }
 
@@ -611,7 +464,18 @@
     ensureUi();
 
     const input = $('globalSearch');
+    $('globalSearchGo')?.addEventListener('click', runSearch);
+    window.addEventListener('cineverse:search-for-plan', e => { planDate = e.detail.date || ''; });
+    for (const event of ['cineverse:account-change','cineverse:backup-restored']) window.addEventListener(event, () => {
+      requestSeq++;
+      planDate = '';
+      lastResults = [];
+      bundleCache.clear();
+      closeDrop();
+    });
+    window.addEventListener('hashchange', () => { if (location.hash !== '#plan') planDate = ''; });
     input?.addEventListener('keydown', event => {
+      if (event.isComposing) return;
       if (event.key === 'ArrowDown' && !$('globalTmdbSearchDrop')?.classList.contains('hidden')) {
         event.preventDefault();
         event.stopImmediatePropagation();
@@ -667,19 +531,6 @@
 
     const drop = $('globalTmdbSearchDrop');
     if (drop && !drop.classList.contains('hidden') && !event.target.closest('.cv-global-search-wrap')) closeDrop();
-  }, true);
-
-  document.addEventListener('submit', event => {
-    if (event.target?.id === 'watchForm' && pendingExternalWatch && !replayingNativeWatch) commitExternalWatch(event);
-  }, true);
-
-  document.addEventListener('click', event => {
-    if (!pendingExternalWatch || replayingNativeWatch) return;
-    if (event.target.closest?.('#watchModalClose,#watchCancelBtn')) clearExternalWatch();
-  }, true);
-
-  document.addEventListener('cancel', event => {
-    if (event.target?.id === 'watchModal' && pendingExternalWatch && !replayingNativeWatch) clearExternalWatch();
   }, true);
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once:true });

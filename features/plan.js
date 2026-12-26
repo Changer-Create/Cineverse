@@ -55,7 +55,7 @@ CineverseFeatures.plan = function createPlan({
   const planState = {
     month: CURRENT_MONTH,
     view: planPreference || (phoneLayout.matches ? 'list' : 'calendar'),
-    prefillDate: ''
+    editingIndex: null
   };
   function renderPlanPage() {
     const entries = planEntries(planState.month),
@@ -67,7 +67,7 @@ CineverseFeatures.plan = function createPlan({
     els.planPagePercent.textContent = pct + '%';
     els.planPageMinutes.textContent = minutes;
     els.planPageSummary.textContent = total
-      ? `${monthLabel(planState.month)}共有 ${total} 部计划，已完成 ${done} 部${deferred ? `，延期 ${deferred} 部` : ''}。`
+      ? `${monthLabel(planState.month)}共有 ${total} 项计划，已完成 ${done} 项${deferred ? `，延期 ${deferred} 项` : ''}。`
       : `${monthLabel(planState.month)}还没有观影计划。`;
     els.planRing.style.setProperty('--pct', pct + '%');
     els.planRingPercent.textContent = pct + '%';
@@ -135,11 +135,11 @@ CineverseFeatures.plan = function createPlan({
     els.planUnscheduled.innerHTML = list.length
       ? list
           .map(
-            ({ movie }) =>
-              `<div class="unscheduled-item"><div><b>${esc(movie.info.title)}</b><span>${movie.info.runtime ? movie.info.runtime + ' 分钟' : '时长未知'} · ${movie.personal?.rating != null ? '★ ' + Number(movie.personal.rating).toFixed(1) : '未评分'}</span></div><button data-schedule-id="${escAttr(movie.id)}">安排日期</button></div>`
+            ({ movie, plan }) =>
+              `<div class="unscheduled-item"><div><b>${esc(movie.info.title)}</b><span>${movie.info.runtime ? movie.info.runtime + ' 分钟' : '时长未知'} · ${movie.personal?.rating != null ? '★ ' + Number(movie.personal.rating).toFixed(1) : '未评分'}</span></div><button data-schedule-id="${escAttr(movie.id)}" data-plan-index="${movie.plans.indexOf(plan)}">安排日期</button></div>`
           )
           .join('')
-      : '<div class="plan-empty" style="padding:18px 8px">这个月的计划都有日期了 ✦</div>';
+      : entries.length ? '<div class="plan-empty">没有待安排日期的计划</div>' : '<button data-plan-add-empty>＋ 安排第一部影视作品</button>';
   }
   function renderPlanListPage(entries) {
     const sorted = [...entries].sort(
@@ -155,7 +155,7 @@ CineverseFeatures.plan = function createPlan({
     els.planPageList.innerHTML = sorted
       .map(
         ({ movie, plan }) =>
-          `<div class="plan-list-row"><div class="plan-list-movie"><div class="plan-list-poster">${movie.info.posterUrl ? `<img src="${escAttr(movie.info.posterUrl)}" alt="${escAttr(movie.info.title)} 海报" loading="lazy">` : ''}</div><div><b>${esc(movie.info.title)}</b><span>${movie.info.year || '年份未知'} · ${esc((movie.info.directors || [])[0] || '导演未知')}</span></div></div><input type="date" value="${escAttr(plan.plannedDate || '')}" data-plan-date-id="${escAttr(movie.id)}"><select data-plan-status-id="${escAttr(movie.id)}"><option value="planned" ${plan.status === 'planned' ? 'selected' : ''}>计划中</option><option value="completed" ${plan.status === 'completed' ? 'selected' : ''}>已完成</option><option value="deferred" ${plan.status === 'deferred' ? 'selected' : ''}>已延期</option></select><div class="library-count">${movie.info.runtime ? movie.info.runtime + ' 分钟' : '—'}</div><div class="plan-row-actions"><button data-open-detail="${escAttr(movie.id)}">详情</button><button data-plan-defer-id="${escAttr(movie.id)}">延期到下月</button><button class="remove" data-plan-remove-id="${escAttr(movie.id)}">移除</button></div></div>`
+          `<div class="plan-list-row" data-plan-index="${movie.plans.indexOf(plan)}"><div class="plan-list-movie"><div class="plan-list-poster">${movie.info.posterUrl ? `<img src="${escAttr(movie.info.posterUrl)}" alt="${escAttr(movie.info.title)} 海报" loading="lazy">` : ''}</div><div><b>${esc(movie.info.title)}</b><span>${movie.info.year || '年份未知'} · ${esc((movie.info.directors || [])[0] || '导演未知')}</span></div></div><input type="date" aria-label="计划日期" value="${escAttr(plan.plannedDate || '')}" data-plan-date-id="${escAttr(movie.id)}"><select aria-label="计划状态" data-plan-status-id="${escAttr(movie.id)}"><option value="planned" ${plan.status === 'planned' ? 'selected' : ''}>计划中</option><option value="completed" ${plan.status === 'completed' ? 'selected' : ''}>仅完成计划</option><option value="deferred" ${plan.status === 'deferred' ? 'selected' : ''}>${plan.status === 'deferred' ? '已延期' : '延期到下月'}</option></select><div class="library-count">${movie.info.runtime ? movie.info.runtime + ' 分钟' : '—'}</div><div class="plan-row-actions"><button data-open-detail="${escAttr(movie.id)}">详情</button><button data-lib-watch="${escAttr(movie.id)}">记录观看</button><button class="remove" data-plan-remove-id="${escAttr(movie.id)}">移除</button></div></div>`
       )
       .join('');
   }
@@ -169,14 +169,20 @@ CineverseFeatures.plan = function createPlan({
     els.planListBtn.setAttribute('aria-pressed', String(!cal));
     els.planCalendarBtn.setAttribute('aria-pressed', String(cal));
   }
-  function openPlanMovieModal(prefillDate = '', movieId = '') {
-    planState.prefillDate = prefillDate || '';
+  function openPlanMovieModal(prefillDate = '', movieId = '', index = null) {
+    planState.editingIndex = index;
     const existing = new Set(planEntries(planState.month).map(x => x.movie.id));
     let candidates = (getState().movies || []).filter(m => !existing.has(m.id) || m.id === movieId);
     if (!candidates.length) {
-      toastMsg('这个月你的收藏都已经加入计划了');
+      const search = document.getElementById('globalSearch');
+      if (!getState().movies.length) {
+        window.dispatchEvent(new CustomEvent('cineverse:search-for-plan', { detail: { date:prefillDate || (planState.month === CURRENT_MONTH ? localToday() : planState.month + '-01') } }));
+        search?.focus();
+        toastMsg('搜索片名，选择影片后加入计划');
+      } else toastMsg('片库中的作品本月都已安排，可以在清单中调整日期');
       return;
     }
+    els.planMovieSelect.disabled = index != null;
     els.planMovieSelect.innerHTML = candidates
       .map(
         m =>
@@ -194,7 +200,9 @@ CineverseFeatures.plan = function createPlan({
     const movie = getState().movies.find(m => m.id === els.planMovieSelect.value);
     if (!movie) return;
     movie.plans = movie.plans || [];
-    let p = getPlan(movie, planState.month);
+    let p = planState.editingIndex == null ? getPlan(movie, planState.month) : movie.plans[planState.editingIndex];
+    if (planState.editingIndex != null && p?.month !== planState.month) return toastMsg('计划已更新，请重新打开');
+    if (p && !window.CineversePlan.reschedule(movie,p,els.planMovieDate.value)) return toastMsg('该日期已有计划');
     if (!p) {
       p = { month: planState.month, status: 'planned', plannedDate: null };
       movie.plans.push(p);
@@ -206,26 +214,26 @@ CineverseFeatures.plan = function createPlan({
     els.planMovieModal.close();
     toastMsg(`《${movie.info.title}》已进入 ${monthLabel(planState.month)}`);
   }
-  function deferPlan(movieId) {
+  function planFor(movie, control) {
+    const index = control?.closest('[data-plan-index]')?.dataset.planIndex;
+    const plan = index == null ? getPlan(movie, planState.month) : movie.plans[index];
+    return plan?.month === planState.month ? plan : null;
+  }
+  function deferPlan(movieId, control) {
     const movie = getState().movies.find(m => m.id === movieId),
-      p = movie && getPlan(movie, planState.month);
-    if (!movie || !p) return;
-    const next = shiftMonth(planState.month, 1);
-    p.status = 'deferred';
-    p.movedTo = next;
-    let np = getPlan(movie, next);
-    if (!np) {
-      np = { month: next, status: 'planned', plannedDate: null, movedFrom: planState.month };
-      movie.plans.push(np);
-    }
+      p = movie && planFor(movie, control);
+    if (!p) return;
+    const next = window.CineversePlan.defer(movie, p);
     movie.updatedAt = new Date().toISOString();
     commit();
     toastMsg(`《${movie.info.title}》已延期到 ${monthLabel(next)}`);
   }
-  function removePlan(movieId) {
+  function removePlan(movieId, control) {
     const movie = getState().movies.find(m => m.id === movieId);
     if (!movie) return;
-    movie.plans = (movie.plans || []).filter(p => p.month !== planState.month);
+    const target = planFor(movie,control);
+    if (!target) return;
+    movie.plans.splice(movie.plans.indexOf(target),1);
     movie.updatedAt = new Date().toISOString();
     commit();
     toastMsg('已从这个月的计划中移除');
@@ -243,13 +251,10 @@ CineverseFeatures.plan = function createPlan({
       openPlanMovieModal(day.dataset.planDay);
     });
     onClick('[data-schedule-id]', schedule => {
-      openPlanMovieModal('', schedule.dataset.scheduleId);
-    });
-    onClick('[data-plan-defer-id]', defer => {
-      deferPlan(defer.dataset.planDeferId);
+      openPlanMovieModal('', schedule.dataset.scheduleId, Number(schedule.dataset.planIndex));
     });
     onClick('[data-plan-remove-id]', remove => {
-      if (confirm('从这个月的计划中移除这部作品？')) removePlan(remove.dataset.planRemoveId);
+      if (confirm('移除这条观影计划？')) removePlan(remove.dataset.planRemoveId, remove);
     });
     onClick('[data-plan-add-empty]', emptyAdd => {
       openPlanMovieModal();
@@ -258,9 +263,14 @@ CineverseFeatures.plan = function createPlan({
       const d = e.target.closest('[data-plan-date-id]');
       if (d) {
         const m = getState().movies.find(x => x.id === d.dataset.planDateId),
-          p = m && getPlan(m, planState.month);
+          p = m && planFor(m,d);
         if (p) {
-          p.plannedDate = d.value || null;
+          if (!window.CineversePlan.reschedule(m, p, d.value)) {
+            d.value = p.plannedDate || '';
+            toastMsg('目标月份已有该片计划，请先调整目标月份');
+            return;
+          }
+          planState.month = p.month;
           m.updatedAt = new Date().toISOString();
           commit();
           toastMsg('计划日期已更新');
@@ -270,13 +280,16 @@ CineverseFeatures.plan = function createPlan({
       const st = e.target.closest('[data-plan-status-id]');
       if (st) {
         const m = getState().movies.find(x => x.id === st.dataset.planStatusId),
-          p = m && getPlan(m, planState.month);
+          p = m && planFor(m,st);
         if (p) {
+          if (st.value === 'deferred') return deferPlan(m.id,st);
           p.status = st.value;
-          if (st.value === 'deferred' && !p.movedTo) p.movedTo = shiftMonth(planState.month, 1);
+          delete p.completedByWatch;
+          delete p.completedWatchDate;
+          delete p.movedTo;
           m.updatedAt = new Date().toISOString();
           commit();
-          toastMsg('计划状态已更新');
+          toastMsg(p.status === 'completed' ? '已完成计划，未新增观看记录' : '计划状态已更新');
         }
         return;
       }

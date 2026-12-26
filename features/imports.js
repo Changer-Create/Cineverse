@@ -1,14 +1,12 @@
 // Import and export full backups, CSV files and Douban history.
 'use strict';
 CineverseFeatures.imports = function createImports(
-  { getState, save, commit, toastMsg, elements },
-  { restoreBackup, showImportedLibrary, runBatchTmdbCompletion }
+  { getState, save, setView, toastMsg, $, elements },
+  { restoreBackup, publishImport, startMatching, matchingBusy, matchesStorage }
 ) {
-  const { uid, splitList, esc, localToday, csvEscape } = window.CineverseCoreUtils;
-  const { normalizeMovie, backup: backupState } = window.CineverseState;
+  const { esc, localToday, csvEscape } = window.CineverseCoreUtils;
+  const { backup: backupState } = window.CineverseState;
   const {
-    parseCsvRows: parseCsv,
-    cleanTitle: doubanCleanTitle,
     parseFile: parseDoubanFile
   } = window.CineverseDoubanImport;
   const els = elements(
@@ -68,6 +66,7 @@ CineverseFeatures.imports = function createImports(
       'tags',
       'shortReview',
       'favorite',
+      'want',
       'tmdbId',
       'doubanId'
     ];
@@ -92,6 +91,7 @@ CineverseFeatures.imports = function createImports(
         (m.personal.tags || []).join(' / '),
         m.personal.shortReview,
         m.personal.favorite ? '1' : '0',
+        window.CineverseDetail.wantsMovie(m) ? '1' : '0',
         m.info.tmdbId,
         m.info.doubanId
       ]
@@ -105,141 +105,123 @@ CineverseFeatures.imports = function createImports(
     );
     toastMsg('影视库 CSV 已导出');
   }
-  function importMoviesCsvText(text) {
-    const rows = parseCsv(text.replace(/^\ufeff/, ''));
-    if (rows.length < 2) throw new Error('CSV 没有数据');
-    const header = rows[0].map(x => x.trim()),
-      idx = k => header.indexOf(k),
-      get = (r, k) => (idx(k) >= 0 ? r[idx(k)] : '');
-    let count = 0;
-    for (const r of rows.slice(1)) {
-      const title = get(r, 'title')?.trim();
-      if (!title) continue;
-      const year = get(r, 'year') ? Number(get(r, 'year')) : null,
-        type = ['movie', 'tv', 'unknown'].includes(get(r, 'mediaType')) ? get(r, 'mediaType') : 'movie',
-        existing = getState().movies.find(
-          m => m.info.title === title && (!year || !m.info.year || Number(m.info.year) === year)
-        ),
-        data = normalizeMovie({
-          id: existing?.id || uid(),
-          mediaType: type,
-          info: {
-            title,
-            originalTitle: get(r, 'originalTitle') || '',
-            year,
-            releaseDate: get(r, 'releaseDate') || '',
-            firstAirDate: type === 'tv' ? get(r, 'releaseDate') || '' : '',
-            lastAirDate: get(r, 'lastAirDate') || '',
-            numberOfSeasons: get(r, 'numberOfSeasons') !== '' ? Number(get(r, 'numberOfSeasons')) : null,
-            numberOfEpisodes: get(r, 'numberOfEpisodes') !== '' ? Number(get(r, 'numberOfEpisodes')) : null,
-            tvStatus: get(r, 'tvStatus') || '',
-            directors: splitList(get(r, 'directors')),
-            countries: splitList(get(r, 'countries')),
-            runtime: get(r, 'runtime') ? Number(get(r, 'runtime')) : null,
-            genres: splitList(get(r, 'genres')),
-            posterUrl: get(r, 'posterUrl') || '',
-            overview: existing?.info?.overview || '',
-            tmdbId: get(r, 'tmdbId') || existing?.info?.tmdbId || null,
-            doubanId: get(r, 'doubanId') || existing?.info?.doubanId || null
-          },
-          personal: {
-            status: get(r, 'status') || existing?.personal?.status || 'want',
-            rating:
-              get(r, 'rating') !== '' && get(r, 'rating') != null
-                ? Number(get(r, 'rating'))
-                : (existing?.personal?.rating ?? null),
-            tags: splitList(get(r, 'tags')),
-            shortReview: get(r, 'shortReview') || '',
-            favorite: ['1', 'true', 'TRUE'].includes(get(r, 'favorite'))
-          },
-          watchHistory: existing?.watchHistory || [],
-          plans: existing?.plans || [],
-          radar: existing?.radar || { discovered: false, ignored: false }
-        });
-      if (existing) {
-        const pos = getState().movies.indexOf(existing);
-        getState().movies[pos] = data;
-      } else getState().movies.push(data);
-      count++;
-    }
-    commit();
-    return count;
+  const { csvRows, validateBackup, propose } = window.CineverseImport;
+  let preview = null;
+  let generation = 0;
+  const stampOf = state => JSON.stringify(state);
+  const stored = () => localStorage.getItem(window.CineverseState.keys.app);
+  function beginReview({title, before, merge, replacement = null, source, auto = false, settings = {}, note = ''}) {
+    preview = { before, disk:stored(), stamp:stampOf(before), merge, replacement, source, auto, settings, note };
+    $('importReviewTitle').textContent = title;
+    $('importMode').value = 'merge';
+    review();
+    $('importReview').showModal();
   }
-  async function importBackupFile(file) {
-    const parsed = JSON.parse(await file.text());
-    restoreBackup(parsed?.state || parsed);
-    toastMsg(`已完整恢复 ${getState().movies.length} 部影视作品与匹配中心状态`);
+  function previewTitles(rows, auto, cleanTitle) {
+    const before = getState();
+    beginReview({ title:'预览片名', before, source:'titles', auto,
+      merge:window.CineverseImport.proposeTitles(before.movies, rows, cleanTitle) });
   }
-  function findDoubanExisting(e) {
-    if (e.doubanId) {
-      const byId = getState().movies.find(
-        m =>
-          String(m.info?.doubanId || '') === String(e.doubanId) ||
-          (m.external?.doubanSeasons || []).some(x => String(x.id || '') === String(e.doubanId))
-      );
-      if (byId) return byId;
-    }
-    const key = doubanCleanTitle(e.title).toLowerCase();
-    return (
-      getState().movies.find(
-        m =>
-          doubanCleanTitle(m.info?.title).toLowerCase() === key &&
-          (!e.year || !m.info?.year || Number(m.info.year) === Number(e.year))
-      ) || null
-    );
+  const totals = movies => `${movies.length} 部影视 · ${movies.reduce((n,m) => n+m.watchHistory.length,0)} 条观看 · ${movies.reduce((n,m) => n+m.plans.length,0)} 条计划`;
+  function review() {
+    if (!preview) return;
+    const { before, replacement, merge, source, note, auto } = preview;
+    const replace = replacement && $('importMode').value === 'restore';
+    $('importModeField').hidden = !replacement;
+    $('importSummary').textContent = `当前片库　${totals(before.movies)}`;
+    $('importChanges').textContent = replace ? `恢复后　${totals(replacement.movies)}` :
+      `新增 ${merge.added.length} 部 · 更新 ${merge.changed.length} 部 · 重复 ${merge.skipped.length} 部 · 冲突 ${merge.conflicts.length} 部`;
+    $('importWarning').textContent = replace
+      ? '请先下载并保存当前片库。替换会覆盖观看记录、计划、雷达和设置。已登录时也会同步到账号。'
+      : source === 'csv' ? '只更新有值的列，保留已有观看记录和计划。新增影片会自动补全资料。'
+      : source === 'douban' ? `保留已有短评与评分，只合并新资料。${note}${auto ? '导入后自动补全资料。' : ''}`
+      : source === 'titles' ? `新影片将加入想看。${auto ? '导入后自动补全资料。' : ''}`
+      : '只加入新影片及其观看记录和计划，已有影片和个人设置保持不变。';
+    const ids = new Set([...merge.added,...merge.changed]);
+    const samples = (replace ? replacement.movies : (merge.movies || []).filter(m=>ids.has(m.id)));
+    $('importSamples').textContent = samples.slice(0, 5).map(m=>`《${m.info.title}》`).join(' ') + (samples.length>5 ? ' …' : '');
+    const names = [...merge.conflicts.map(name=>name+'（信息冲突）'), ...merge.skipped];
+    $('importConflicts').hidden = replace || !names.length;
+    $('importConflicts').querySelector('p').textContent = names.join('、');
+    preview.backupRequested = false;
+    $('importBackup').hidden = !replace;
+    $('importBackup').textContent = '下载当前片库备份';
+    $('importConsentField').hidden = !replace;
+    $('importConsent').disabled = true;
+    $('importConsent').checked = false;
+    $('importAccept').textContent = replace ? '替换片库' : '确认合并';
+    $('importAccept').disabled = replace || !(merge.added.length+merge.changed.length);
+    $('importError').textContent = '';
   }
-  function mergeDoubanEntry(e) {
-    let m = findDoubanExisting(e),
-      created = false;
-    if (!m) {
-      m = normalizeMovie({
-        id: uid(),
-        mediaType: 'unknown',
-        info: { title: e.title, originalTitle: e.originalTitle || '', year: e.year, doubanId: e.doubanId },
-        personal: {
-          status: e.status === 'watched' ? 'watched' : 'want',
-          rating: e.rating,
-          tags: e.tags || [],
-          shortReview: e.comment || '',
-          favorite: false
-        },
-        watchHistory: [],
-        plans: [],
-        radar: { discovered: false, ignored: false },
-        external: {}
-      });
-      getState().movies.push(m);
-      created = true;
-    } else {
-      if (e.doubanId && !m.info.doubanId) m.info.doubanId = e.doubanId;
-      if (!m.info.tmdbId && m.external?.douban) m.mediaType = 'unknown';
-      if (e.originalTitle && !m.info.originalTitle) m.info.originalTitle = e.originalTitle;
-      if (e.year && !m.info.year) m.info.year = e.year;
-      if (e.tags?.length) m.personal.tags = [...new Set([...(m.personal.tags || []), ...e.tags])];
-      if (e.comment && !m.personal.shortReview) m.personal.shortReview = e.comment;
-      if (e.rating != null) m.personal.rating = e.rating;
-      if (e.status === 'watched') m.personal.status = 'watched';
-      else if (m.personal.status !== 'watched') m.personal.status = 'want';
+  async function openReview(file, csv) {
+    const before = getState(), stamp = stampOf(before), disk = stored(), token = ++generation;
+    const text = await file.text();
+    const replacement = csv ? null : validateBackup(JSON.parse(text.replace(/^\ufeff/, '')));
+    const entries = csv ? csvRows(text) : replacement.movies;
+    if (token !== generation || disk !== stored() || before !== getState() || stamp !== stampOf(before)) throw new Error('片库发生变化，请重新选择文件');
+    const merge = entries.length ? propose(before.movies, entries, csv) :
+      { added:[], changed:[], conflicts:[], skipped:[] };
+    beginReview({ title:csv ? '预览 CSV 片单' : '检查备份', merge, replacement, before,
+      source:csv ? 'csv' : 'backup', auto:csv });
+  }
+  function assertCurrent() {
+    const { before, disk, stamp } = preview;
+    if (!matchesStorage() || disk !== stored() || before !== getState() || stamp !== stampOf(before))
+      throw new Error('片库已更新，请关闭预览、刷新页面后重新选择文件');
+  }
+  function requestBackup() {
+    if (!preview?.replacement || $('importMode').value !== 'restore') return;
+    try {
+      assertCurrent();
+      const text = JSON.stringify(backupState(preview.before));
+      downloadText(`光影宇宙_替换前备份_${localToday()}_${Date.now()}.json`, text, 'application/json');
+      // A browser may still cancel the download. Wait for the user to confirm it was saved.
+      preview.backupRequested = true;
+      $('importBackup').textContent = '重新下载备份';
+      $('importConsent').disabled = false;
+      $('importConsent').checked = false;
+      $('importAccept').disabled = true;
+      $('importError').textContent = '';
+    } catch (err) {
+      $('importError').textContent = `未能备份。${err.message}`;
     }
-    if (getState().settings.doubanSyncWatchDate !== false && e.status === 'watched' && e.date) {
-      const d = String(e.date).match(/((?:19|20)\d{2})[-\/.年](\d{1,2})[-\/.月](\d{1,2})/);
-      const date = d
-        ? `${d[1]}-${String(d[2]).padStart(2, '0')}-${String(d[3]).padStart(2, '0')}`
-        : String(e.date).slice(0, 10);
-      if (date && !m.watchHistory.some(w => w.date === date && String(w.venue || '').includes('豆瓣'))) {
-        m.watchHistory.push({ date, rating: e.rating ?? null, note: e.comment || '', venue: '豆瓣导入' });
+  }
+  function acceptReview(event) {
+    event.preventDefault();
+    if (!preview || $('importAccept').disabled) return;
+    const { replacement, merge, auto, source, settings } = preview;
+    try {
+      assertCurrent();
+      const replace = replacement && $('importMode').value === 'restore';
+      if (!replace && matchingBusy()) throw new Error('请先暂停当前的资料补全任务');
+      if (replace) {
+        if (!preview.backupRequested || !$('importConsent').checked) return;
+        restoreBackup(replacement);
+      } else {
+        publishImport(merge.movies, settings, auto ? merge.added : []);
+        if (source === 'douban') {
+          els.settingsDoubanFiles.value = '';
+          renderDoubanFiles();
+        }
+        if (source === 'titles') $('bulkAddTitlesText').value = '';
       }
+      $('importReview').close();
+      const outcome = replace ? `已恢复 ${totals(replacement.movies)}` : `新增 ${merge.added.length} 部，更新 ${merge.changed.length} 部，跳过 ${merge.skipped.length + merge.conflicts.length} 部。`;
+      toastMsg(outcome);
+      if (!replacement) {
+        $('importResult').hidden = false;
+        $('importResult').textContent = outcome;
+        setView('match');
+        if (auto && merge.added.length) startMatching(merge.added);
+      }
+    } catch (err) {
+      $('importError').textContent = `未能导入。${err.message}`;
     }
-    m.external = m.external || {};
-    m.external.douban = {
-      id: e.doubanId || m.info.doubanId || null,
-      lastImportedAt: new Date().toISOString(),
-      status: e.status
-    };
-    m.updatedAt = new Date().toISOString();
-    return created ? 'created' : 'updated';
   }
   function renderDoubanFiles() {
+    parsedDouban = null;
+    ++generation;
+    els.settingsDoubanImport.disabled = true;
     const fs = [...(els.settingsDoubanFiles?.files || [])];
     els.settingsDoubanFileList.innerHTML = fs
       .map(
@@ -252,117 +234,78 @@ CineverseFeatures.imports = function createImports(
       ? `已选择 ${fs.length} 个文件，正在预览可识别条目…`
       : '请选择文件后开始导入。';
   }
+  let parsedDouban = null;
   async function previewDoubanFiles() {
+    const token = ++generation;
+    parsedDouban = null;
+    els.settingsDoubanImport.disabled = true;
     const files = [...(els.settingsDoubanFiles?.files || [])];
     if (!files.length) return;
     const mode = els.settingsDoubanMode.value || 'auto';
-    let total = 0,
-      samples = [],
-      failed = [];
-    for (const f of files) {
+    const entries = [], failed = [];
+    for (const file of files) {
+      if (token !== generation) return;
       try {
-        const text = await f.text(),
-          rows = parseDoubanFile(f.name, text, mode);
-        total += rows.length;
-        samples.push(
-          ...rows.slice(0, 3).map(x => (x.originalTitle ? `${x.title} / ${x.originalTitle}` : x.title))
-        );
-        if (!rows.length) failed.push(f.name);
-      } catch {
-        failed.push(f.name);
-      }
+        const rows = parseDoubanFile(file.name, await file.text(), mode);
+        if (!rows.length) failed.push(file.name);
+        for (const row of rows) entries.push(row);
+      } catch { failed.push(file.name); }
     }
-    els.settingsDoubanStatus.className = 'douban-status ' + (total ? 'ok' : 'bad');
-    els.settingsDoubanStatus.textContent = total
-      ? `预览成功：共识别 ${total} 条影视。${samples.length ? `\n示例：${[...new Set(samples)].slice(0, 6).join('、')}` : ''}${failed.length ? `\n另有 ${failed.length} 个文件暂未识别。` : ''}`
-      : `没有识别到影视条目。请确认保存的是豆瓣“想看 / 看过”列表页；若仍失败，可以把 HTML 文件发给我针对实际结构修复。`;
+    if (token !== generation) return;
+    const note = failed.length ? `有 ${failed.length} 份文件未能识别，已跳过。` : '';
+    parsedDouban = {entries, mode, note};
+    els.settingsDoubanImport.disabled = !entries.length;
+    els.settingsDoubanStatus.className = 'douban-status ' + (entries.length ? 'ok' : 'bad');
+    els.settingsDoubanStatus.textContent = entries.length
+      ? `识别到 ${entries.length} 条记录。${note}${entries.slice(0,3).map(x => x.title).join('、')}`
+      : '没有识别到影片。请检查文件是否为豆瓣想看或看过列表。';
   }
-  async function importDoubanFiles() {
-    const files = [...(els.settingsDoubanFiles?.files || [])];
-    if (!files.length) {
-      els.settingsDoubanStatus.className = 'douban-status bad';
-      els.settingsDoubanStatus.textContent = '请先选择至少一个 HTML / CSV / JSON 文件。';
-      return;
-    }
-    const btn = els.settingsDoubanImport;
-    btn.disabled = true;
-    const mode = els.settingsDoubanMode.value || 'auto';
-    let parsed = 0,
-      created = 0,
-      updated = 0,
-      watchTimesSynced = 0,
-      failed = [];
-    els.settingsDoubanStatus.className = 'douban-status';
-    els.settingsDoubanStatus.textContent = `正在解析 ${files.length} 个文件…`;
-    try {
-      for (const f of files) {
-        try {
-          const text = await f.text(),
-            rows = parseDoubanFile(f.name, text, mode);
-          if (!rows.length) throw new Error('没有识别到影视条目');
-          for (const e of rows) {
-            const before = findDoubanExisting(e);
-            const beforeCount = before?.watchHistory?.length || 0;
-            const r = mergeDoubanEntry(e);
-            const after = findDoubanExisting(e);
-            const afterCount = after?.watchHistory?.length || 0;
-            if (afterCount > beforeCount) watchTimesSynced += afterCount - beforeCount;
-            parsed++;
-            if (r === 'created') created++;
-            else updated++;
-          }
-        } catch (err) {
-          failed.push(`${f.name}：${err.message || '解析失败'}`);
-        }
-      }
-      if (!parsed) {
-        els.settingsDoubanStatus.className = 'douban-status bad';
-        els.settingsDoubanStatus.textContent = `导入失败：没有识别到任何影视条目。${failed.length ? `\n${failed.join('\n')}` : ''}`;
-        return;
-      }
-      getState().settings.doubanMode = mode;
-      getState().settings.doubanAutoTmdb = els.settingsDoubanAutoTmdb.classList.contains('on');
-      getState().settings.doubanSyncWatchDate = els.settingsDoubanSyncWatchDate.classList.contains('on');
-      getState().settings.doubanLastImport = new Date().toISOString();
-      getState().settings.doubanLastCount = parsed;
-      commit();
-      const summary = `豆瓣导入完成：识别 ${parsed} 条 · 新增 ${created} 部 · 更新 ${updated} 部 · 同步观看时间 ${watchTimesSynced} 条`;
-      els.settingsDoubanStatus.className = 'douban-status ' + (failed.length ? '' : 'ok');
-      els.settingsDoubanStatus.textContent =
-        summary + (failed.length ? `\n失败 ${failed.length} 个文件：\n${failed.join('\n')}` : '');
-      showImportedLibrary();
-      toastMsg(`${summary}，已同步到影视库`);
-      if (getState().settings.doubanAutoTmdb) {
-        setTimeout(() => runBatchTmdbCompletion(true), 500);
-      }
-    } finally {
-      btn.disabled = false;
-    }
+  function importDoubanFiles() {
+    if (!parsedDouban?.entries.length) return;
+    const before = getState(), { entries, mode, note } = parsedDouban;
+    const auto = els.settingsDoubanAutoTmdb.classList.contains('on');
+    const sync = els.settingsDoubanSyncWatchDate.classList.contains('on');
+    beginReview({title:'预览豆瓣片单', before, auto, note, source:'douban',
+      merge:window.CineverseImport.proposeDouban(before.movies, entries, sync),
+      settings:{ doubanMode:mode, doubanAutoTmdb:auto, doubanSyncWatchDate:sync,
+        doubanLastImport:new Date().toISOString(), doubanLastCount:entries.length } });
   }
-
   function bind() {
+    renderDoubanFiles();
+    for (const button of [$('openCsv'), $('openDouban')]) button.addEventListener('click', () => {
+      const csv = button.id === 'openCsv';
+      $('csvPanel').hidden = !csv;
+      $('doubanPanel').hidden = csv;
+      $('openCsv').setAttribute('aria-pressed', String(csv));
+      $('openDouban').setAttribute('aria-pressed', String(!csv));
+    });
+    els.settingsDoubanDrop.addEventListener('keydown', e => {
+      if (['Enter',' '].includes(e.key)) { e.preventDefault(); els.settingsDoubanFiles.click(); }
+    });
     els.settingsExportJson.addEventListener('click', exportFullBackup);
     els.settingsExportCsv.addEventListener('click', exportMoviesCsv);
-    els.settingsImportJson.addEventListener('change', async () => {
-      const f = els.settingsImportJson.files?.[0];
-      if (!f) return;
-      try {
-        await importBackupFile(f);
-      } catch (err) {
-        toastMsg('恢复失败：' + (err.message || '文件格式异常'));
-      }
-      els.settingsImportJson.value = '';
+    for (const input of [els.settingsImportJson, els.settingsImportCsv]) {
+      input.addEventListener('change', async () => {
+        const file = input.files?.[0];
+        if (!file) return;
+        try { await openReview(file, input === els.settingsImportCsv); }
+        catch (err) { toastMsg(`无法导入。${err.message}`); }
+        finally { input.value = ''; }
+      });
+    }
+    $('importMode').addEventListener('change', review);
+    $('importBackup').addEventListener('click', requestBackup);
+    $('importConsent').addEventListener('change', () => {
+      $('importAccept').disabled = !preview?.backupRequested || !$('importConsent').checked;
     });
-    els.settingsImportCsv.addEventListener('change', async () => {
-      const f = els.settingsImportCsv.files?.[0];
-      if (!f) return;
-      try {
-        const n = importMoviesCsvText(await f.text());
-        toastMsg(`已导入/更新 ${n} 部影视作品`);
-      } catch (err) {
-        toastMsg('CSV 导入失败：' + (err.message || '格式异常'));
-      }
-      els.settingsImportCsv.value = '';
+    $('importReviewForm').addEventListener('submit', acceptReview);
+    $('importReview').addEventListener('close', () => { if (!$('importReview').open) preview = null; });
+    for (const id of ['importCancel','importCancelTop']) $(id).addEventListener('click', () => $('importReview').close());
+    for (const event of ['cineverse:account-change','cineverse:backup-restored']) window.addEventListener(event, () => {
+      if ($('importReview').open) $('importReview').close();
+      els.settingsDoubanFiles.value = '';
+      $('importResult').hidden = true;
+      renderDoubanFiles();
     });
     els.settingsDoubanFiles.addEventListener('change', async () => {
       renderDoubanFiles();
@@ -412,5 +355,5 @@ CineverseFeatures.imports = function createImports(
       }
     });
   }
-  return Object.freeze({ bind });
+  return Object.freeze({ bind, previewTitles });
 };

@@ -31,7 +31,7 @@
   const nativeSet = (input, value) => inputDescriptor.set.call(input, value);
   const now = new Date();
   const CURRENT_MONTH = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-  const STATUS_OPTIONS = ['想看', '看过', '已计划'];
+  const STATUS_OPTIONS = ['想看', '看过', '在看', '未看', '暂停', '弃剧', '本月计划'];
   const SORT_OPTIONS = ['标记时间', '片名（拼音）', '评分', '时长', '年份'];
   const MODE_KEYS = ['year', 'director', 'country', 'status', 'tag', 'plan'];
   const FILTER_INPUTS = {
@@ -176,7 +176,8 @@
   const compact = matchMedia('(max-width:680px)');
   function updateToggle() {
     const open = filterToggle.getAttribute('aria-expanded') === 'true';
-    filterToggle.textContent = (compact.matches ? '筛选' : open ? '折叠筛选' : '展开筛选') + (open ? ' ▴' : ' ▾');
+    operationCell.hidden = !open;
+    filterToggle.textContent = (open ? '收起筛选' : '高级筛选') + (open ? ' ▴' : ' ▾');
   }
   filterToggle.addEventListener('click', () => {
     const expanded = grid.classList.toggle('library-filter-collapsed') === false;
@@ -389,21 +390,48 @@
     if (label === '年份') return (a, b) => numberCompare(a?.info?.year, b?.info?.year, direction);
     return (a, b) => numberCompare(markedTime(a), markedTime(b), direction);
   }
-  function normalizeStatusQuery(raw) {
-    const query = String(raw || '').trim();
-    if (!query) return '';
-    if (STATUS_OPTIONS.includes(query)) return query;
-    const matches = STATUS_OPTIONS.filter(value => value !== '全部' && value.includes(query));
-    return matches.length === 1 ? matches[0] : '__nomatch__';
+  const quick = document.createElement('div');
+  quick.className = 'library-quick';
+  quick.setAttribute('role','group');
+  quick.setAttribute('aria-label','常用筛选');
+  quick.innerHTML = `<div class="quick-options">${['全部','想看','看过','在看','本月计划'].map(label =>
+    `<button type="button" data-quick-status="${label}" aria-pressed="false">${label}<span class="quick-count" aria-hidden="true"></span></button>`).join('')}</div>
+    <select id="quickType" aria-label="作品类型"><option value="">全部类型</option><option>电影</option><option>剧集</option></select>
+    <select id="quickSort" aria-label="排序">${SORT_OPTIONS.map(label=>`<option value="${label}">${label === '片名（拼音）' ? '片名' : label}</option>`).join('')}</select>
+    <button type="button" id="quickDirection" aria-label="切换排序顺序"></button>`;
+  top.after(quick);
+  document.dispatchEvent(new Event('cineverse:filters-mounted'));
+  const syncQuick = () => {
+    const current = nativeGet(statusInput);
+    for (const button of quick.querySelectorAll('[data-quick-status]')) {
+      const label = button.dataset.quickStatus;
+      button.setAttribute('aria-pressed',String((current || '全部') === label));
+    }
+    $('quickType').value = mediaTypeInput.value || '';
+    $('quickSort').value = normalizeSortLabel(nativeGet(sortInput));
+    $('quickDirection').textContent = sortDirection === 'desc' ? '降序 ↓' : '升序 ↑';
+  };
+  quick.addEventListener('click', event => {
+    const status = event.target.closest('[data-quick-status]')?.dataset.quickStatus;
+    if (!status) return;
+    if (status === '全部') { clearButton.click(); return; }
+    setMode('status','include');
+    nativeSet(statusInput, status === nativeGet(statusInput) ? '' : status);
+    dispatchInput(statusInput);
+  });
+  $('quickType').addEventListener('change', event => {
+    mediaTypeInput.value = event.target.value;
+    dispatchInput(mediaTypeInput);
+  });
+  $('quickSort').addEventListener('change', event => {
+    nativeSet(sortInput, event.target.value);
+    dispatchInput(sortInput);
+  });
+  $('quickDirection').addEventListener('click', () => { setSortDirection(sortDirection === 'desc' ? 'asc' : 'desc'); syncQuick(); });
+  for (const input of [keywordInput, statusInput, mediaTypeInput, sortInput]) {
+    for (const event of ['input','change']) input.addEventListener(event, syncQuick);
   }
-  function hasCurrentPlan(movie) {
-    return (movie?.plans || []).some(plan => plan?.month === CURRENT_MONTH);
-  }
-  function statusLabel(movie) {
-    const status = movie?.personal?.status || 'want';
-    if (hasCurrentPlan(movie)) return '已计划';
-    return status === 'watched' ? '看过' : '想看';
-  }
+  syncQuick();
   let favoriteButton = $('favoriteFilterBtn');
   if (!favoriteButton) {
     favoriteButton = document.createElement('button');
@@ -430,6 +458,13 @@
   const extra = $('libraryMore');
   const right = toolbar.querySelector('.toolbar-right');
   const add = $('addMovieBtn');
+  const importButton = $('batchTmdbBtn');
+  importButton.textContent = '导入片单';
+  const group = document.createElement('div');
+  group.className = 'library-import-tools';
+  group.append(importButton);
+  group.append($('libraryPending'));
+  toolbar.querySelector('.library-more-row').prepend(group);
   const views = [$('cardViewBtn'), $('listViewBtn')];
   const originalText = views.map(button => button.textContent);
   const setMore = open => {
@@ -439,7 +474,9 @@
   const fullPlaceholder=keywordInput.placeholder;
   keywordInput.setAttribute('aria-label','搜索'+fullPlaceholder);
   function layoutToolbar() {
-    keywordInput.placeholder=compact.matches?'片名、导演、标签':fullPlaceholder;
+    favoriteButton.textContent = '★ 星标';
+    quick.querySelector('.quick-options').appendChild(favoriteButton);
+    keywordInput.placeholder=compact.matches?'在片库中搜索':fullPlaceholder;
     top.insertBefore(filterToggle,compact.matches?operationCell:null);
     updateToggle();
     setMore(false);
@@ -449,12 +486,13 @@
         button.textContent=index?'列表':'卡片';
       });
       toolbarLeft.appendChild(add);
-      extra.append(favoriteButton,$('multiBtn'),right);
+      toolbar.querySelector('.library-more-row').prepend(group);
+      extra.append($('multiBtn'),right);
     } else {
       views.forEach((button,index)=>{button.textContent=originalText[index];button.removeAttribute('aria-label')});
-      toolbarLeft.insertBefore(favoriteButton,$('libShownText'));
+
       toolbarLeft.insertBefore($('multiBtn'),$('libShownText'));
-      right.appendChild(add);
+      right.append(group, add);
       toolbarLeft.after(right);
     }
   }
@@ -622,9 +660,11 @@
   }
   function renderSchemeSlots() {
     const schemes = loadSchemes();
+    operationCell.querySelector('[data-filter-scheme-delete]').hidden = !schemes[selectedSchemeIndex];
     operationCell.querySelectorAll('[data-filter-scheme-slot]').forEach(button => {
       const index = Number(button.dataset.filterSchemeSlot);
       const saved = Boolean(schemes[index]);
+      button.hidden = !saved;
       button.textContent = saved ? (schemes[index].name || `方案 ${index + 1}`) : `方案 ${index + 1} · 空`;
       button.classList.toggle('saved', saved);
       button.classList.toggle('selected', index === selectedSchemeIndex);
@@ -708,6 +748,8 @@
   document.addEventListener('click', event => {
     if (!event.target.closest('.plan-filter-calendar-system-v1') && event.target !== planInput) closePicker();
     if (event.target.closest('#clearLibFilters')) {
+      selectedSchemeIndex = -1;
+      renderSchemeSlots();
       queueMicrotask(() => {
         nativeSet(statusInput, '');
         nativeSet(planInput, '');

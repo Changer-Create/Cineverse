@@ -59,22 +59,6 @@
     document.head.appendChild(style);
   }
 
-  function ensureButton() {
-    if ($('bugFeedbackBtn')) return $('bugFeedbackBtn');
-    const actions = document.querySelector('.top-actions');
-    if (!actions) return null;
-    const btn = document.createElement('button');
-    btn.id = 'bugFeedbackBtn';
-    btn.className = 'icon-btn';
-    btn.type = 'button';
-    btn.title = '问题反馈';
-    btn.setAttribute('aria-label','问题反馈');
-    btn.textContent = '🐞';
-    const profile = actions.querySelector('.profile');
-    actions.insertBefore(btn, profile || null);
-    return btn;
-  }
-
   function ensureDialog() {
     let dialog = $('cineverseFeedbackDialog');
     if (dialog) return dialog;
@@ -88,6 +72,22 @@
       </div>
       <div class="cv-feedback-body">
         <form id="cineverseFeedbackForm">
+          <div class="cv-feedback-grid">
+            <div class="cv-feedback-field full">
+              <label for="feedbackDescription">问题描述 <span class="cv-feedback-required">*</span></label>
+              <textarea class="cv-feedback-textarea" id="feedbackDescription" maxlength="5000" required placeholder="发生了什么？尽量描述你看到的现象。"></textarea>
+            </div>
+            <div class="cv-feedback-field full">
+              <label>截图（可选）</label>
+              <div class="cv-feedback-upload">
+                <div class="cv-feedback-upload-row"><input class="cv-feedback-file" id="feedbackScreenshot" type="file" accept="image/png,image/jpeg,image/webp"></div>
+                <img class="cv-feedback-preview" id="feedbackScreenshotPreview" alt="截图预览">
+                <div class="cv-feedback-note" id="feedbackScreenshotNote">支持 PNG / JPG / WebP，最大 4MB。截图仅在登录光影账户后上传。</div>
+              </div>
+            </div>
+          </div>
+          <input class="cv-feedback-honeypot" id="feedbackWebsite" autocomplete="off" tabindex="-1" aria-hidden="true">
+          <details class="feedback-more"><summary>补充信息与诊断选项</summary>
           <div class="cv-feedback-grid">
             <div class="cv-feedback-field">
               <label for="feedbackType">反馈类型</label>
@@ -104,10 +104,6 @@
               <input class="cv-feedback-input" id="feedbackContact" maxlength="500" placeholder="邮箱 / 微信 / 其他">
             </div>
             <div class="cv-feedback-field full">
-              <label for="feedbackDescription">问题描述 <span class="cv-feedback-required">*</span></label>
-              <textarea class="cv-feedback-textarea" id="feedbackDescription" maxlength="5000" required placeholder="发生了什么？尽量描述你看到的现象。"></textarea>
-            </div>
-            <div class="cv-feedback-field full">
               <label for="feedbackSteps">复现步骤（可选）</label>
               <textarea class="cv-feedback-textarea small" id="feedbackSteps" maxlength="5000" placeholder="例如：进入影视库 → 点击某部影片 → 点击“已看”……"></textarea>
             </div>
@@ -115,19 +111,11 @@
               <label for="feedbackExpected">期望结果（可选）</label>
               <textarea class="cv-feedback-textarea small" id="feedbackExpected" maxlength="5000" placeholder="你原本期望发生什么？"></textarea>
             </div>
-            <div class="cv-feedback-field full">
-              <label>截图（可选）</label>
-              <div class="cv-feedback-upload">
-                <div class="cv-feedback-upload-row"><input class="cv-feedback-file" id="feedbackScreenshot" type="file" accept="image/png,image/jpeg,image/webp"></div>
-                <img class="cv-feedback-preview" id="feedbackScreenshotPreview" alt="截图预览">
-                <div class="cv-feedback-note" id="feedbackScreenshotNote">支持 PNG / JPG / WebP，最大 4MB。截图仅在登录光影账户后上传。</div>
-              </div>
-            </div>
           </div>
-          <input class="cv-feedback-honeypot" id="feedbackWebsite" autocomplete="off" tabindex="-1" aria-hidden="true">
           <div class="cv-feedback-diagnostics">
-            <label class="cv-feedback-check"><input id="feedbackDiagnostics" type="checkbox" checked><span><strong>自动附带诊断信息</strong><span>仅包含当前页面、浏览器、系统、屏幕尺寸、语言和反馈模块版本；不会上传影视收藏、评分或观看记录。</span></span></label>
+            <label class="cv-feedback-check"><input id="feedbackDiagnostics" type="checkbox"><span><strong>自动附带诊断信息</strong><span>仅包含当前页面、浏览器、系统、屏幕尺寸、语言和反馈模块版本；不会上传影视收藏、评分或观看记录。</span></span></label>
           </div>
+          </details>
           <div class="cv-feedback-status" id="feedbackStatus"></div>
           <div class="cv-feedback-actions"><button type="button" data-feedback-close>取消</button><button class="primary" id="feedbackSubmit" type="submit">提交反馈</button></div>
         </form>
@@ -393,7 +381,6 @@
 
   function init() {
     injectStyles();
-    ensureButton();
     ensureDialog();
     bind();
     window.CineverseFeedback = { open:openDialog };

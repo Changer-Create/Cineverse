@@ -24,48 +24,6 @@
     const n = Number(value);
     return Number.isFinite(n) && n > 0 ? Math.min(10, n) : null;
   };
-  const today = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
-
-  function ensureNoteTextarea() {
-    const current = document.getElementById('watchNoteInput');
-    if (!current) return null;
-    if (current.tagName === 'TEXTAREA') return current;
-
-    const textarea = document.createElement('textarea');
-    textarea.id = 'watchNoteInput';
-    textarea.className = current.className || '';
-    textarea.value = current.value || '';
-    textarea.placeholder = '记录你的感受';
-    textarea.rows = 10;
-    textarea.setAttribute('aria-label', '记录你的感受');
-
-    current.id = 'watchNoteInputLegacy';
-    current.tabIndex = -1;
-    current.setAttribute('aria-hidden', 'true');
-    current.style.display = 'none';
-    current.insertAdjacentElement('beforebegin', textarea);
-
-    const syncLegacy = () => { current.value = textarea.value; };
-    textarea.addEventListener('input', syncLegacy);
-    textarea.addEventListener('change', syncLegacy);
-    return textarea;
-  }
-
-  function syncNoteToLegacy() {
-    const note = document.getElementById('watchNoteInput');
-    const legacy = document.getElementById('watchNoteInputLegacy');
-    if (note && legacy) legacy.value = note.value;
-  }
-
-  function syncNoteFromLegacy() {
-    const note = document.getElementById('watchNoteInput');
-    const legacy = document.getElementById('watchNoteInputLegacy');
-    if (note && legacy) note.value = legacy.value || '';
-  }
-
   function replaceFieldLabel(input, text) {
     if (!input) return;
     const labels = input.labels ? [...input.labels] : [];
@@ -94,7 +52,7 @@
       date: document.getElementById('watchDateInput'),
       rating: document.getElementById('watchRatingInput'),
       venue: document.getElementById('watchVenueInput'),
-      note: ensureNoteTextarea()
+      note: document.getElementById('watchNoteInput')
     };
   }
 
@@ -126,9 +84,7 @@
     resetModalCopy();
   }
 
-  function sortedHistory(movie) {
-    return [...(movie?.watchHistory || [])].sort((a, b) => String(b?.date || '').localeCompare(String(a?.date || '')));
-  }
+  const sortedHistory = movie => window.CineverseDomain.newestWatches(movie);
 
   function decorateWatchRows() {
     const list = document.getElementById('detailWatchList');
@@ -169,13 +125,12 @@
     if (!modal || !date || !rating || !venue || !note) return;
 
     tuneWatchModal();
-    editing = { movieId, originalIndex };
-    date.value = String(target.date || '').slice(0, 10) || today();
+    editing = { movieId, originalIndex, version:stateGateway()?.getContextVersion(), snapshot:JSON.stringify(target) };
+    date.value = String(target.date || '').slice(0, 10);
     const score = normalizedRating(target.rating);
     rating.value = score == null ? '' : String(score);
     venue.value = String(target.venue || '');
     note.value = String(target.note || '');
-    syncNoteToLegacy();
     if (title) title.textContent = '编辑观影记录';
     if (submit) submit.textContent = '保存修改';
     modal.showModal();
@@ -186,7 +141,10 @@
     const state = readState();
     const movie = state?.movies?.find(item => String(item?.id || '') === editing.movieId);
     const record = movie?.watchHistory?.[editing.originalIndex];
-    if (!movie || !record) {
+    if (!movie || !record || editing.version !== stateGateway()?.getContextVersion() ||
+      editing.snapshot !== JSON.stringify(record)) {
+      alert('观看记录已发生变化，未保存本次修改。请重新打开记录。');
+      modalParts().modal?.close();
       clearEditing();
       return false;
     }
@@ -194,29 +152,19 @@
     const { modal, date, rating, venue, note } = modalParts();
     if (!date || !rating || !venue || !note) return false;
 
-    record.date = date.value || today();
+    record.date = date.value || null;
     record.rating = normalizedRating(rating.value);
     record.venue = venue.value.trim();
     record.note = note.value.trim();
 
-    const month = String(record.date || '').slice(0, 7);
-    const plan = (movie.plans || []).find(item => item?.month === month);
-    if (plan) plan.status = 'completed';
+    if (!window.CineverseDomain.isSeasonSourceWatch(movie,record)) window.CineverseDomain.refreshRating(movie);
+    window.CineversePlan.syncCompletions(movie, record);
     movie.updatedAt = new Date().toISOString();
 
     writeState(state);
     modal?.close();
     clearEditing();
 
-    try {
-      if (typeof window.MovieCloudAccount?.syncBeforeReload === 'function') {
-        await Promise.race([
-          window.MovieCloudAccount.syncBeforeReload(),
-          new Promise(resolve => setTimeout(() => resolve(false), 2800))
-        ]);
-      }
-    } catch {}
-    location.reload();
     return true;
   }
 
@@ -320,28 +268,28 @@
       event.stopImmediatePropagation();
       openEditor(editButton.dataset.editWatch);
     }
-    if (event.target.closest?.('#detailAddWatchBtn,#detailAddWatchBtn2')) {
+    if (event.target.closest?.('#detailAddWatchBtn')) {
       requestAnimationFrame(() => {
         tuneWatchModal();
-        if (!editing) syncNoteFromLegacy();
       });
     }
   }, true);
 
   document.addEventListener('submit', event => {
     if (event.target?.id !== 'watchForm') return;
-    syncNoteToLegacy();
     if (!editing) return;
     event.preventDefault();
     event.stopPropagation();
     event.stopImmediatePropagation();
     saveEdit().catch(() => {
+      alert('未能保存修改，请检查本机存储空间后重试。');
       const submit = modalParts().submit;
       if (submit) submit.disabled = false;
     });
   }, true);
 
   window.addEventListener('hashchange', () => {
+    if (editing) modalParts().modal?.close();
     clearEditing();
     requestAnimationFrame(decorateWatchRows);
   });

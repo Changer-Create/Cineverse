@@ -3,7 +3,7 @@
   if (window.CineverseLibrary) return;
 
   const MEDIA_FILTER = Object.freeze({ 电影:'movie', 剧集:'tv', 待识别:'unknown' });
-  const STATUS_FILTER = Object.freeze({ 想看:'want', 看过:'watched', 已计划:'planned' });
+  const STATUS_FILTER = Object.freeze({ 想看:'want', 看过:'watched', 在看:'watching', 未看:'unwatched', 暂停:'paused', 弃剧:'dropped', 已计划:'planned', 本月计划:'planned' });
   const SORT_FILTER = Object.freeze({
     最近更新:'updatedDesc', 评分从高到低:'ratingDesc', 年份降序:'yearDesc', 年份升序:'yearAsc',
     '片名 A-Z':'titleAsc', 时长从长到短:'runtimeDesc'
@@ -70,7 +70,9 @@
         if (c.exclude.plan ? found : !found) return false;
       }
       if (status) {
-        const match = displayStatus(movie)[0] === status;
+        const match = status === 'planned' ? (movie.plans || []).some(p => p.month === c.month)
+          : status === 'want' ? (movie.personal?.want ?? movie.personal?.status === 'want')
+          : displayStatus(movie)[0] === status;
         if (c.exclude.status ? match : !match) return false;
       }
       return ratingPass(movie.personal?.rating, c.ratingOp || 'all', c.ratingTarget);

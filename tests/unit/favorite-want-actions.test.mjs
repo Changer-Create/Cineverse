@@ -33,6 +33,6 @@ assert.equal(state.movies.find(m=>m.id==='watched').personal.status, 'watched');
 assert.equal(state.movies.find(m=>m.id==='want').personal.favorite, true);
 assert.equal(actions.setWanted('want', false), true);
 state=gateway.getState();
-assert.equal(state.movies.find(m=>m.id==='want').personal.status, 'follow');
+assert.equal(state.movies.find(m=>m.id==='want').personal.status, 'unwatched');
 assert.equal(actions.setFavorite('missing', true), false);
 console.log('Favorite and want action tests passed.');

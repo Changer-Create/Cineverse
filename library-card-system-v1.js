@@ -10,7 +10,6 @@
   const libraryView = document.getElementById('libraryView');
   if (!grid || !libraryView) return;
 
-  let activePlanMovieId = '';
   let deleteMovieId = '';
   let decorateFrame = 0;
 
@@ -31,10 +30,6 @@
     localStorage.setItem(CLOUD_DIRTY_KEY, '1');
     return Boolean(gateway?.replace);
   };
-  const today = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  };
   const toast = text => {
     const node = document.getElementById('toast');
     if (!node) return;
@@ -43,26 +38,6 @@
     clearTimeout(node._libraryCardSystemTimer);
     node._libraryCardSystemTimer = setTimeout(() => node.classList.remove('show'), 1800);
   };
-  const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
-
-  async function waitForCloudAccount(timeout = 2200) {
-    const started = Date.now();
-    while (Date.now() - started < timeout) {
-      if (window.MovieCloudAccount?.syncBeforeReload) return window.MovieCloudAccount;
-      await sleep(50);
-    }
-    return window.MovieCloudAccount || null;
-  }
-
-  async function reloadAfterCloudSync(hash = 'library') {
-    if (hash) location.hash = hash;
-    const account = await waitForCloudAccount();
-    if (account?.syncBeforeReload) {
-      try { await Promise.race([account.syncBeforeReload(), sleep(2800)]); } catch {}
-    }
-    location.reload();
-  }
-
   function currentStateMovieMap() {
     const state = getState();
     return {
@@ -71,22 +46,10 @@
     };
   }
 
-  function statusInfo(movie) {
-    const status = movie?.personal?.status === 'follow' ? 'want' : (movie?.personal?.status || 'want');
-    if (movie?.mediaType === 'tv') {
-      if (status === 'watching') return ['watching', '在看'];
-      if (status === 'watched') return ['watched', '已看完'];
-      if (status === 'paused') return ['paused', '暂停'];
-      if (status === 'dropped') return ['dropped', '弃剧'];
-      return ['want', '想看'];
-    }
-    return status === 'watched' ? ['watched', '已看'] : ['want', '想看'];
-  }
-
   function cardMovieId(card) {
     return card.querySelector('[data-select-id]')?.dataset.selectId
       || card.querySelector('[data-edit-id]')?.dataset.editId
-      || card.querySelector('[data-library-plan]')?.dataset.libraryPlan
+      || card.querySelector('[data-lib-plan]')?.dataset.libPlan
       || card.querySelector('[data-open-detail]')?.dataset.openDetail
       || card.querySelector('[data-favorite-id]')?.dataset.favoriteId
       || card.querySelector('[data-library-delete]')?.dataset.libraryDelete
@@ -199,68 +162,6 @@
     document.dispatchEvent(new CustomEvent('cineverse:open-watch', { detail:{ movieId:String(movieId) } }));
   }
 
-  function ensurePlanDialog() {
-    let dialog = document.getElementById('libraryPlanDialog');
-    if (dialog) return dialog;
-    dialog = document.createElement('dialog');
-    dialog.id = 'libraryPlanDialog';
-    dialog.innerHTML = `
-      <div class="library-plan-head">
-        <small>PLAN A CINEMATIC NIGHT</small>
-        <h3>安排观看计划</h3>
-      </div>
-      <div class="library-plan-body">
-        <div class="library-plan-movie" id="libraryPlanMovieName">—</div>
-        <label for="libraryPlanDate">计划观看日期</label>
-        <input class="library-plan-date" id="libraryPlanDate" type="date">
-        <div class="library-plan-note">默认选择今天，也可以直接切换到其他日期。</div>
-        <div class="library-plan-actions">
-          <button type="button" data-library-plan-cancel>取消</button>
-          <button type="button" class="primary" data-library-plan-save>加入计划</button>
-        </div>
-      </div>`;
-    document.body.appendChild(dialog);
-    return dialog;
-  }
-
-  function openPlan(movieId) {
-    const state = getState();
-    const movie = state?.movies?.find(item => String(item?.id) === String(movieId));
-    if (!movie) return;
-    activePlanMovieId = String(movieId);
-    const dialog = ensurePlanDialog();
-    const name = document.getElementById('libraryPlanMovieName');
-    const date = document.getElementById('libraryPlanDate');
-    if (name) name.textContent = `《${movie?.info?.title || '未命名作品'}》`;
-    if (date) date.value = today();
-    dialog.showModal();
-  }
-
-  async function savePlan() {
-    if (!activePlanMovieId) return;
-    const dateInput = document.getElementById('libraryPlanDate');
-    const plannedDate = dateInput?.value || today();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(plannedDate)) return;
-    const state = getState();
-    const movie = state?.movies?.find(item => String(item?.id) === String(activePlanMovieId));
-    if (!movie) return;
-    const actions = window.CineverseStateActions;
-    if (actions?.setPlan) actions.setPlan(activePlanMovieId, plannedDate, 'planned');
-    else {
-      const month = plannedDate.slice(0, 7);
-      movie.plans = Array.isArray(movie.plans) ? movie.plans : [];
-      let plan = movie.plans.find(item => item?.month === month);
-      if (!plan) { plan = { month, status:'planned', plannedDate, movedTo:null }; movie.plans.push(plan); }
-      else { plan.status = 'planned'; plan.plannedDate = plannedDate; plan.movedTo = null; }
-      movie.updatedAt = new Date().toISOString();
-      saveState(state, 'plan-update');
-    }
-    ensurePlanDialog().close();
-    activePlanMovieId = '';
-    toast(`《${movie?.info?.title || '作品'}》已加入观看计划`);
-    await reloadAfterCloudSync('library');
-  }
-
   function ensureDeleteDialog() {
     let dialog = document.getElementById('libraryDeleteDialog');
     if (dialog) return dialog;
@@ -289,7 +190,7 @@
     deleteMovieId = String(movieId);
     const dialog = ensureDeleteDialog();
     const copy = document.getElementById('libraryDeleteCopy');
-    if (copy) copy.innerHTML = `确认将 <b>《${esc(movie?.info?.title || '未命名作品')}》</b> 从影视库移除吗？<br>影片资料、观看记录与计划也会一并移除。`;
+    if (copy) copy.innerHTML = `确认将 <b>《${esc(movie?.info?.title || '未命名作品')}》</b> 从影视库移除吗？<br>将同时移除 ${movie.watchHistory?.length || 0} 条观看记录、${movie.plans?.length || 0} 条计划和个人标记。`;
     dialog.showModal();
   }
 
@@ -304,10 +205,7 @@
       return;
     }
     const title = movie?.info?.title || '作品';
-    state.movies = state.movies.filter(item => String(item?.id) !== String(deleteMovieId));
-    if (Array.isArray(state?.tmdbMatchCenter?.rows)) {
-      state.tmdbMatchCenter.rows = state.tmdbMatchCenter.rows.filter(row => String(row?.movieId) !== String(deleteMovieId));
-    }
+    window.CineverseDomain.removeMovie(state, movie.id);
     const notified = saveState(state, 'delete');
     ensureDeleteDialog().close();
     deleteMovieId = '';
@@ -325,34 +223,12 @@
       return;
     }
 
-    const planButton = event.target.closest?.('[data-library-plan]');
-    if (planButton?.closest('#libraryGrid')) {
-      event.preventDefault();
-      event.stopPropagation();
-      event.stopImmediatePropagation();
-      openPlan(planButton.dataset.libraryPlan);
-      return;
-    }
-
     const remove = event.target.closest?.('[data-library-delete]');
     if (remove?.closest('#libraryGrid')) {
       event.preventDefault();
       event.stopPropagation();
       event.stopImmediatePropagation();
       openDelete(remove.dataset.libraryDelete);
-      return;
-    }
-
-    if (event.target.closest?.('[data-library-plan-cancel]')) {
-      event.preventDefault();
-      ensurePlanDialog().close();
-      activePlanMovieId = '';
-      return;
-    }
-
-    if (event.target.closest?.('[data-library-plan-save]')) {
-      event.preventDefault();
-      savePlan();
       return;
     }
 
@@ -369,19 +245,11 @@
     }
   }, true);
 
-  document.addEventListener('keydown', event => {
-    const poster = event.target.closest?.('#libraryGrid .lib-poster[data-open-detail]');
-    if (!poster || (event.key !== 'Enter' && event.key !== ' ')) return;
-    event.preventDefault();
-    poster.click();
-  });
-
   // Core renderLibrary replaces direct card children. Observe only direct childList changes;
   // decorating inside cards therefore cannot retrigger this observer and cannot self-loop.
   const gridObserver = new MutationObserver(scheduleDecorate);
   gridObserver.observe(grid, { childList:true, subtree:false });
 
-  ensurePlanDialog();
   ensureDeleteDialog();
   scheduleDecorate();
 })();

@@ -114,6 +114,7 @@ CineverseFeatures.library = function createLibrary(
   function getFilteredMovies() {
     const filterState = window.CineverseLibraryFilterState?.get?.() || {};
     const filters = {
+      month: CURRENT_MONTH,
       keyword: els.libKeyword.value,
       mediaType: els.libMediaType.value,
       year: els.libYear.value,
@@ -149,10 +150,19 @@ CineverseFeatures.library = function createLibrary(
   function renderLibraryMetrics() {
     const ms = getState().movies || [];
     els.libTotal.textContent = ms.length;
-    els.libWatched.textContent = ms.filter(m => m.personal?.status === 'watched').length;
-    els.libWant.textContent = ms.filter(m => m.personal?.status === 'want').length;
+    els.libWatched.textContent = ms.filter(Domain.isWatched).length;
+    els.libWant.textContent = ms.filter(Domain.wantsMovie).length;
     els.libPlanned.textContent = ms.filter(m => hasPlan(m)).length;
+    els.libraryView.classList.toggle('empty-catalog', !ms.length);
+    const totals = {'全部':ms.length, '想看':els.libWant.textContent, '看过':els.libWatched.textContent,
+      '在看':ms.filter(m=>m.personal?.status === 'watching').length, '本月计划':els.libPlanned.textContent};
+    for (const button of els.libraryView.querySelectorAll('[data-quick-status]')) {
+      const count = totals[button.dataset.quickStatus];
+      button.querySelector('.quick-count').textContent = ' ' + count;
+      button.setAttribute('aria-label', `${button.dataset.quickStatus} ${count} 部`);
+    }
   }
+  document.addEventListener('cineverse:filters-mounted', renderLibraryMetrics);
   function libraryPageData() {
     const filtered = getFilteredMovies(),
       data = window.CineverseLibrary.paginate(filtered, libraryState.page, libraryState.pageSize),
@@ -221,14 +231,17 @@ CineverseFeatures.library = function createLibrary(
       ? `当前页 ${start + 1}-${start + pageMovies.length} · 筛选结果 ${filtered.length} / 总库 ${getState().movies.length} 部`
       : `当前显示 0 / ${getState().movies.length} 部`;
     const compactCount = $('libResultCount');
-    if (compactCount)
+    if (compactCount) {
+      // The total is already visible on the “全部” button.
+      compactCount.hidden = !libraryState.activeFilters && filtered.length === getState().movies.length;
       compactCount.textContent =
         `${filtered.length} / ${getState().movies.length} 部` +
         (libraryState.activeFilters ? ` · ${libraryState.activeFilters} 项筛选` : '');
+    }
     if (!filtered.length) {
       els.libraryEmpty.innerHTML = getState().movies.length
         ? '<p>没有符合筛选条件的作品</p><button type="button" class="tool-btn" data-library-action="clearLibFilters">清除筛选</button>'
-        : '<p>你的影视库还是空的</p><button type="button" class="tool-btn gold" data-library-action="addMovieBtn">添加影视</button> <button type="button" class="tool-btn" data-library-action="libraryDoubanImportBtn">导入片单</button>';
+        : '<p>你的影视库还是空的</p><button type="button" class="tool-btn gold" data-library-action="addMovieBtn">添加影视</button> <button type="button" class="tool-btn" data-library-action="batchTmdbBtn">导入片单</button>';
     }
     els.libraryGrid.innerHTML = '';
     els.libraryGrid.classList.toggle('list-view', libraryState.view === 'list');
@@ -260,9 +273,9 @@ CineverseFeatures.library = function createLibrary(
           : isTv
             ? series || '剧集资料待补全'
             : '时长未知',
-        wants = m.personal?.want == null ? m.personal?.status === 'want' : Boolean(m.personal.want),
-        watched = (m.watchHistory || []).length > 0,
-        planned = hasPlan(m);
+        wants = Domain.wantsMovie(m),
+        watched = Domain.isWatched(m),
+        planned = Domain.editablePlan(m, CURRENT_MONTH);
       el.innerHTML = `<label class="lib-select-target" ${libraryState.multi ? '' : 'hidden'}><input class="lib-select" type="checkbox" data-select-id="${escAttr(m.id)}" aria-label="选择《${escAttr(m.info.title)}》" ${libraryState.multi ? '' : 'disabled'} ${libraryState.selected.has(m.id) ? 'checked' : ''}></label>${poster}<span class="status-pill ${sc}">${st}</span><div class="lib-body"><div class="lib-title-wrap" data-open-detail="${escAttr(m.id)}"><div class="lib-title">${esc(m.info.title)}</div><div class="lib-meta lib-year">${m.info.year || '年份未知'}</div><div class="lib-meta lib-creator">${esc(creator)}</div><div class="lib-meta lib-format"><span class="media-type-pill ${escAttr(m.mediaType)}">${mediaTypeLabel(m)}</span></div><div class="lib-meta lib-runtime">${esc(runtime)}</div>${series && m.info.runtime ? '<div class="lib-meta lib-series">' + esc(series) + '</div>' : ''}</div><div class="lib-rating"><span class="score">★ ${m.personal?.rating != null ? m.personal.rating.toFixed(1) : '未评分'}</span>${m.radar?.discovered ? '<span class="radar-mark">✦ 雷达发现</span>' : ''}</div><div class="lib-tags">${(
         m.personal?.tags || []
       )
@@ -270,7 +283,7 @@ CineverseFeatures.library = function createLibrary(
         .map(t => `<span class="lib-tag">${esc(t)}</span>`)
         .join(
           ''
-        )}</div></div><div class="lib-footer"><div class="lib-card-toolbar"><button type="button" class="lib-want-status ${wants ? 'active' : ''}" data-lib-want="${escAttr(m.id)}" aria-pressed="${wants}">${wants ? '✓ 已想看' : '＋ 想看'}</button>${watched ? '<span class="lib-watched-status">已看过</span>' : ''}<div class="lib-card-tools"><button class="fav-star ${m.personal?.favorite ? 'on' : ''}" data-favorite-id="${escAttr(m.id)}" title="收藏">★</button><button type="button" class="library-delete-btn" data-library-delete="${escAttr(m.id)}" aria-label="从影视库移除《${escAttr(m.info.title)}》" title="从影视库移除">×</button></div></div><div class="lib-actions"><button class="lib-watch-primary" data-lib-watch="${escAttr(m.id)}">${watched ? '再记一次' : '记录观影'}</button><button class="${planned ? 'active' : ''}" data-lib-plan="${escAttr(m.id)}">${planned ? '已加入计划' : '加入计划'}</button></div></div>`;
+        )}</div></div><div class="lib-footer"><div class="lib-card-toolbar"><button type="button" class="lib-want-status ${wants ? 'active' : ''}" data-lib-want="${escAttr(m.id)}" aria-pressed="${wants}">${wants ? '✓ 已想看' : '＋ 想看'}</button><span class="lib-watched-status">${esc(isTv ? Domain.progressLabel(m) : st)}</span><div class="lib-card-tools"><button class="fav-star ${m.personal?.favorite ? 'on' : ''}" data-favorite-id="${escAttr(m.id)}" title="收藏">★</button><button type="button" class="library-delete-btn" data-library-delete="${escAttr(m.id)}" aria-label="从影视库移除《${escAttr(m.info.title)}》" title="从影视库移除">×</button></div></div><div class="lib-actions"><button class="lib-watch-primary" data-lib-watch="${escAttr(m.id)}">${watched ? '再记一次' : '记录观看'}</button><button class="${planned ? 'active' : ''}" data-lib-plan="${escAttr(m.id)}">${planned ? '调整计划' : '加入计划'}</button></div></div>`;
       els.libraryGrid.appendChild(el);
     }
     renderLibraryPagination(filtered.length, totalPages, start, pageMovies.length);
@@ -288,6 +301,7 @@ CineverseFeatures.library = function createLibrary(
     libraryState.multi = false;
     libraryState.selectionContext = null;
     libraryState.selected.clear();
+    if ($('batchWatchDialog').open) $('batchWatchDialog').close();
     if ($('batchSelection').open) $('batchSelection').close();
     $('batchItems').replaceChildren();
   }
@@ -311,6 +325,7 @@ CineverseFeatures.library = function createLibrary(
     els.batchBar.querySelectorAll('[data-batch-status]').forEach(button => (button.disabled = !selected.size));
     els.multiBtn.classList.toggle('active', multi);
     els.multiBtn.setAttribute('aria-pressed', String(multi));
+    if ($('batchWatchDialog').open) $('batchWatchDialog').close();
     if ($('batchSelection').open) renderSelection();
   }
   function renderSelection() {
@@ -329,7 +344,7 @@ CineverseFeatures.library = function createLibrary(
       )
       .join('');
   }
-  function applyBatch(action) {
+  function applyBatch(action, watchDate) {
     if (!canSelect() || !libraryState.selected.size || !['want', 'watched', 'plan'].includes(action)) return;
     const movies = getState().movies.filter(movie => libraryState.selected.has(movie.id));
     if (movies.length !== libraryState.selected.size) {
@@ -338,12 +353,20 @@ CineverseFeatures.library = function createLibrary(
     }
     const outside = movies.filter(movie => !libraryState.pageIds.has(movie.id)).length;
     if (
-      outside &&
+      watchDate === undefined && outside &&
       !confirm(
         `已选 ${movies.length} 部，其中 ${outside} 部不在当前页。对全部已选影片执行“${action === 'plan' ? els.batchPlan.textContent : action === 'want' ? '标记想看' : '标记已看'}”？`
       )
     )
       return;
+    if (action === 'watched' && watchDate === undefined) {
+      const count = movies.filter(m => !Domain.isWatched(m)).length;
+      if (!count) return toastMsg('所选影片已经看过，重看请单独记录');
+      $('batchWatchCount').textContent = `将标记 ${count} 部作品为看过，已看过的作品会跳过。`;
+      $('batchWatchDate').value = '';
+      $('batchWatchDialog').showModal();
+      return;
+    }
     let changed = 0;
     for (const movie of movies) {
       if (action === 'plan') {
@@ -351,12 +374,10 @@ CineverseFeatures.library = function createLibrary(
         movie.plans.push({ month: CURRENT_MONTH, status: 'planned' });
       } else {
         if (action === 'want') {
-          movie.personal.want = true;
-          if (!movie.watchHistory.length) movie.personal.status = 'want';
+          window.CineverseDetail.setWanted(movie, true);
         } else {
-          movie.personal.status = 'watched';
-          if (!movie.watchHistory.length)
-            movie.watchHistory = [{ date: localToday(), rating: movie.personal.rating, note: '', venue: '' }];
+          if (Domain.isWatched(movie)) continue;
+          window.CineversePlan.recordWatch(movie, { date:watchDate, rating:movie.personal.rating, note:'', venue:'' });
         }
         movie.updatedAt = new Date().toISOString();
       }
@@ -401,20 +422,6 @@ CineverseFeatures.library = function createLibrary(
     libraryState.page = 1;
     renderLibrary();
   }
-  function cycleStatus(m) {
-    const order =
-      m.mediaType === 'tv'
-        ? ['want', 'watching', 'watched', 'paused', 'dropped']
-        : ['follow', 'want', 'watched'];
-    const cur = m.personal?.status || 'want';
-    m.personal.status = order[(order.indexOf(cur) + 1) % order.length];
-    if (m.personal.status === 'watched' && !m.watchHistory?.length)
-      m.watchHistory = [{ date: localToday(), rating: m.personal.rating, note: '', venue: '' }];
-    m.updatedAt = new Date().toISOString();
-    commit();
-    toastMsg(`《${m.info.title}》状态已更新为「${displayStatus(m)[1]}」`);
-  }
-
   function bind(onClick, openMovieModal) {
     onClick('.exclude-toggle', ex => {
       toggleExclude(ex.dataset.exclude, ex);
@@ -429,10 +436,6 @@ CineverseFeatures.library = function createLibrary(
     });
     onClick('[data-edit-id]', ed => {
       openMovieModal(ed.dataset.editId);
-    });
-    onClick('[data-cycle-status]', cyc => {
-      const m = getState().movies.find(x => x.id === cyc.dataset.cycleStatus);
-      if (m) cycleStatus(m);
     });
     onClick('[data-select-id]', sel => {
       if (
@@ -516,6 +519,12 @@ CineverseFeatures.library = function createLibrary(
     });
     els.batchBar.querySelectorAll('[data-batch-status]').forEach(button => {
       button.addEventListener('click', () => applyBatch(button.dataset.batchStatus));
+    });
+    $('batchWatchCancel').addEventListener('click', () => $('batchWatchDialog').close());
+    $('batchWatchForm').addEventListener('submit', e => {
+      e.preventDefault();
+      $('batchWatchDialog').close();
+      applyBatch('watched', $('batchWatchDate').value);
     });
     els.batchPlan.addEventListener('click', () => applyBatch('plan'));
     els.batchCount.addEventListener('click', () => {

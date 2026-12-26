@@ -6,15 +6,12 @@
   const VERSION = 1;
 
   const schema = [
-    {key:'global.search.placeholder',group:'全局',label:'全局搜索框占位文案',selector:'#globalSearch',prop:'placeholder',defaultValue:'搜索电影、剧集、主创、标签…'},
+    {key:'global.search.placeholder',group:'全局',label:'全局搜索框占位文案',selector:'#globalSearch',prop:'placeholder',defaultValue:'搜索片库与在线影片'},
     {key:'nav.home',group:'导航',label:'导航：首页',selector:'.nav a[data-view="home"] span:last-child',prop:'text',defaultValue:'首页'},
     {key:'nav.library',group:'导航',label:'导航：影视库',selector:'.nav a[data-view="library"] span:last-child',prop:'text',defaultValue:'影视库'},
-    {key:'nav.match',group:'导航',label:'导航：匹配中心',selector:'.nav a[data-view="match"] span:last-child',prop:'text',defaultValue:'匹配中心'},
     {key:'nav.radar',group:'导航',label:'导航：电影雷达',selector:'.nav a[data-view="radar"] span:last-child',prop:'text',defaultValue:'电影雷达'},
     {key:'nav.plan',group:'导航',label:'导航：月度计划',selector:'.nav a[data-view="plan"] span:last-child',prop:'text',defaultValue:'月度计划'},
-    {key:'nav.watched',group:'导航',label:'导航：已观看',selector:'.nav a[data-view="watched"] span:last-child',prop:'text',defaultValue:'已观看'},
-    {key:'nav.stats',group:'导航',label:'导航：统计分析',selector:'.nav a[data-view="stats"] span:last-child',prop:'text',defaultValue:'统计分析'},
-    {key:'nav.settings',group:'导航',label:'导航：设置',selector:'.nav a[data-view="settings"] span:last-child',prop:'text',defaultValue:'设置'},
+    {key:'nav.stats',group:'导航',label:'导航：统计分析',selector:'.nav a[data-view="stats"] span:last-child',prop:'text',defaultValue:'观影分析'},
 
     {key:'home.hero.sub',group:'首页',label:'首页欢迎区副文案',selector:'#homeView .hero .sub',prop:'text',defaultValue:'每一部作品，都是你宇宙里独一无二的星光。'},
     {key:'home.random.title',group:'首页',label:'随机观影模块标题',selector:'#homeView .random-panel .panel-title',prop:'ownText',defaultValue:'今晚交给星星决定'},
@@ -32,30 +29,17 @@
     {key:'match.search.placeholder',group:'匹配中心',label:'匹配中心搜索框占位文案',selector:'#matchKeyword',prop:'placeholder',defaultValue:'搜索中文名 / 外文原名 / 豆瓣 ID…'},
 
     {key:'radar.title',group:'电影雷达',label:'电影雷达页标题',selector:'#radarView .radar-title-row h2',prop:'ownText',defaultValue:'电影雷达'},
-    {key:'radar.sub',group:'电影雷达',label:'电影雷达页副文案',selector:'#radarView .radar-title-row p',prop:'text',defaultValue:'把值得抵达的电影，提前标记在你的星图上。'},
-    {key:'radar.empty',group:'电影雷达',label:'电影雷达空状态',selector:'#radarEmpty',prop:'text',defaultValue:'这一片星域暂时没有新的电影信号。'},
-    {key:'radar.search.placeholder',group:'电影雷达',label:'电影雷达搜索框占位文案',selector:'#radarKeyword',prop:'placeholder',defaultValue:'搜索片名 / 推荐理由 / 来源…'},
-    {key:'radar.taste.title',group:'电影雷达',label:'审美共振模块标题',selector:'#radarView .radar-side-card:first-child h3',prop:'text',defaultValue:'与你的审美共振'},
-    {key:'radar.pulse.title',group:'电影雷达',label:'雷达强度模块标题',selector:'#radarView .radar-side-card:nth-child(2) h3',prop:'text',defaultValue:'本周雷达强度'},
+    {key:'radar.discovery.sub',group:'电影雷达',label:'电影雷达页副文案',selector:'#radarView .radar-title-row p',prop:'text',defaultValue:'每次最多更新 20 部，来自 TMDb 和你的想看片单。'},
+    {key:'radar.discover.placeholder',group:'电影雷达',label:'电影雷达搜索框占位文案',selector:'#radarKeyword',prop:'placeholder',defaultValue:'搜索片名、类型或来源'},
 
     {key:'plan.title',group:'月度计划',label:'月度计划页标题',selector:'#planView .plan-title-row h2',prop:'ownText',defaultValue:'月度观影计划'},
     {key:'plan.unscheduled.title',group:'月度计划',label:'待安排日期标题',selector:'#planSide .plan-side-card:nth-child(2) h3',prop:'text',defaultValue:'待安排日期'},
 
-    {key:'watched.title',group:'已观看',label:'已观看页标题',selector:'#watchedView .watched-title-row h2',prop:'ownText',defaultValue:'已观看'},
-    {key:'watched.sub',group:'已观看',label:'已观看页副文案',selector:'#watchedView .watched-title-row p',prop:'text',defaultValue:'每一次观看都是不同的夜晚；重看，也会留下新的坐标。'},
-
-    {key:'detail.overview.title',group:'详情页',label:'剧情简介标题',selector:'#detailView .detail-overview h3',prop:'text',defaultValue:'剧情简介'},
-    {key:'detail.overview.empty',group:'详情页',label:'剧情简介空状态',selector:'#detailOverview',prop:'textIfEmpty',defaultValue:'暂无简介。可在编辑电影时通过 TMDb 搜索补全。'},
-    {key:'detail.watch.title',group:'详情页',label:'观影记录标题',selector:'#detailView .detail-section-head h3',prop:'text',defaultValue:'观影记录'},
-    {key:'detail.related.title',group:'详情页',label:'相关推荐标题',selector:'#detailView .detail-related-block h3',prop:'text',defaultValue:'该作品相关'},
-
+    {key:'history.title',group:'观看流水',label:'观看流水标题',selector:'#watchedView .watched-title-row h2',prop:'ownText',defaultValue:'观看流水'},
     {key:'settings.title',group:'设置',label:'设置页标题',selector:'#settingsView .settings-title h2',prop:'ownText',defaultValue:'设置与数据管理'},
     {key:'settings.sub',group:'设置',label:'设置页副文案',selector:'#settingsView .settings-title p',prop:'text',defaultValue:'调整你的电影宇宙，也把每一次观看安全地留在本地。'},
     {key:'settings.profile.title',group:'设置',label:'个人资料卡标题',selector:'#settingsView .settings-stack:first-child .settings-card:nth-child(1) .settings-card-head h3',prop:'text',defaultValue:'个人资料 · 你的影视名片'},
-    {key:'settings.brand.title',group:'设置',label:'收藏夹品牌卡标题',selector:'#settingsView .settings-stack:first-child .settings-card:nth-child(2) .settings-card-head h3',prop:'text',defaultValue:'收藏夹品牌 · 左侧导航'},
-    {key:'settings.appearance.title',group:'设置',label:'外观卡标题',selector:'#settingsView .settings-stack:first-child .settings-card:nth-child(3) .settings-card-head h3',prop:'text',defaultValue:'外观 · 星空主题'},
     {key:'settings.tmdb.title',group:'设置',label:'TMDb 卡标题',selector:'#settingsView .settings-stack:nth-child(2) .settings-card:nth-child(1) .settings-card-head h3',prop:'text',defaultValue:'TMDb · 影视资料服务'},
-    {key:'settings.douban.title',group:'设置',label:'豆瓣导入卡标题',selector:'#settingsView .settings-stack:nth-child(2) .settings-card:nth-child(2) .settings-card-head h3',prop:'text',defaultValue:'豆瓣片单 · 本地导入'}
   ];
 
   const deepClone = value => JSON.parse(JSON.stringify(value));
@@ -211,18 +195,6 @@
     else runtimeQuote=window.MovieQuoteEngine?.getCurrent?.()||null;
   }
 
-  function injectAdminEntry(){
-    const nav=document.querySelector('.sidebar .nav');
-    if(!nav||document.querySelector('#contentCenterAdminEntry')) return;
-    const a=document.createElement('a');
-    a.id='contentCenterAdminEntry';
-    a.href='admin.html';
-    a.innerHTML='<span class="ico">◇</span><span>管理后台</span>';
-    a.title='影视收藏夹管理后台';
-    a.addEventListener('click',e=>{e.stopImmediatePropagation()});
-    nav.appendChild(a);
-  }
-
   function injectLayoutFix(){
     if(document.querySelector('#contentCenterLayoutFix')) return;
     const style=document.createElement('style');
@@ -239,7 +211,6 @@
 
   function boot(){
     injectLayoutFix();
-    injectAdminEntry();
     applyCopy();
     enhanceQuoteCard();
 

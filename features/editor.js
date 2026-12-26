@@ -1,12 +1,12 @@
 // Film editor and TMDb candidate picker. The open record belongs to the dialog.
 'use strict';
 CineverseFeatures.editor = function createEditor(
-  { getState, commit, toastMsg, elements },
+  { getState, commit, toastMsg, elements, setView },
   { unselect, tmdb, queue }
 ) {
   const { removeMatchRow } = queue;
   const { tmdbFetch, tmdbImage, movieNeedsTmdb, fetchTmdbBundle, applyTmdbBundleToMovie } = tmdb;
-  const { uid, splitList, esc, escAttr, localToday } = window.CineverseCoreUtils;
+  const { uid, splitList, esc, escAttr } = window.CineverseCoreUtils;
   const { normalizeMovie } = window.CineverseState;
   const { mediaTypeLabel } = window.CineverseDomain;
   const { candidateTitle, candidateOriginal, candidateDate } = window.CineverseTmdbMatch;
@@ -34,6 +34,8 @@ CineverseFeatures.editor = function createEditor(
     'movieOverviewInput',
     'moviePosterInput',
     'movieStatusInput',
+    'movieWatchDate', 'movieWatchDateField', 'movieWantInput',
+    'movieSeason', 'movieEpisode', 'movieProgress', 'movieExtras',
     'movieReleaseDateLabel',
     'movieRuntimeLabel',
     'movieCreatorInputLabel',
@@ -48,7 +50,7 @@ CineverseFeatures.editor = function createEditor(
     'movieCancelBtn',
     'movieForm'
   );
-  let editingId = null;
+  let editingId = null, lookup = 0;
   function setTmdbSearchState(text, kind = '') {
     els.tmdbMovieSearchState.textContent = text;
     els.tmdbMovieSearchState.className = `tmdb-search-state ${kind}`.trim();
@@ -76,8 +78,7 @@ CineverseFeatures.editor = function createEditor(
       setTmdbSearchState('请输入片名。', 'bad');
       return;
     }
-    getState().settings.tmdbLanguage =
-      els.settingsTmdbLanguage?.value || getState().settings.tmdbLanguage || 'zh-CN';
+    const seq = ++lookup;
     setTmdbSearchState('正在搜索 TMDb…');
     els.tmdbMovieSearchBtn.disabled = true;
     try {
@@ -91,6 +92,7 @@ CineverseFeatures.editor = function createEditor(
         };
       if (year) params[type === 'tv' ? 'first_air_date_year' : 'primary_release_year'] = year;
       const data = await tmdbFetch(type === 'tv' ? '/search/tv' : '/search/movie', params);
+      if (seq !== lookup) return;
       const results = (data.results || []).slice(0, 8).map(x => ({ ...x, media_type: type }));
       renderTmdbCandidates(results);
       setTmdbSearchState(
@@ -100,13 +102,15 @@ CineverseFeatures.editor = function createEditor(
         results.length ? 'ok' : 'bad'
       );
     } catch (err) {
+      if (seq !== lookup) return;
       renderTmdbCandidates([]);
       setTmdbSearchState(`搜索失败：${err.message}`, 'bad');
     } finally {
-      els.tmdbMovieSearchBtn.disabled = false;
+      if (seq === lookup) els.tmdbMovieSearchBtn.disabled = false;
     }
   }
   async function applyTmdbMovie(tmdbId, mediaType) {
+    const seq = ++lookup;
     setTmdbSearchState('正在读取作品详情与主创信息…');
     els.tmdbMovieSearchBtn.disabled = true;
     try {
@@ -114,6 +118,7 @@ CineverseFeatures.editor = function createEditor(
         bundle = await fetchTmdbBundle(tmdbId, type),
         d = bundle.detail || {},
         tmp = normalizeMovie({ mediaType: type, info: {} });
+      if (seq !== lookup) return;
       applyTmdbBundleToMovie(tmp, bundle, { overwrite: true });
       els.movieMediaTypeInput.value = type;
       updateMovieModalType();
@@ -136,32 +141,18 @@ CineverseFeatures.editor = function createEditor(
       renderTmdbCandidates([]);
       setTmdbSearchState(`已关联 ${type === 'tv' ? 'TV' : 'Movie'} · TMDb #${d.id}，保存后写入影视库。`, 'ok');
     } catch (err) {
+      if (seq !== lookup) return;
       setTmdbSearchState(`补全失败：${err.message}`, 'bad');
     } finally {
-      els.tmdbMovieSearchBtn.disabled = false;
+      if (seq === lookup) els.tmdbMovieSearchBtn.disabled = false;
     }
   }
-  function tvStatusOptions(current = 'want') {
-    const opts = [
-      ['want', '想看'],
-      ['watching', '在看'],
-      ['watched', '已看完'],
-      ['paused', '暂停'],
-      ['dropped', '弃剧']
-    ];
-    els.movieStatusInput.innerHTML = opts
-      .map(([v, t]) => `<option value="${v}" ${v === current ? 'selected' : ''}>${t}</option>`)
-      .join('');
-  }
-  function movieStatusOptions(current = 'want') {
-    const opts = [
-      ['follow', '关注'],
-      ['want', '想看'],
-      ['watched', '已看']
-    ];
-    els.movieStatusInput.innerHTML = opts
-      .map(([v, t]) => `<option value="${v}" ${v === current ? 'selected' : ''}>${t}</option>`)
-      .join('');
+  function showStatusFields() {
+    const current = getState().movies.find(x => x.id === editingId);
+    const status = els.movieStatusInput.value;
+    els.movieWatchDateField.hidden = status !== 'watched' || Boolean(current?.watchHistory?.length);
+    els.movieProgress.hidden = els.movieMediaTypeInput.value !== 'tv' || !['watching','paused','dropped'].includes(status);
+    for (const input of [els.movieSeason, els.movieEpisode]) input.disabled = els.movieProgress.hidden;
   }
   function updateMovieModalType(currentStatus) {
     const tv = els.movieMediaTypeInput.value === 'tv';
@@ -169,15 +160,31 @@ CineverseFeatures.editor = function createEditor(
     els.movieReleaseDateLabel.textContent = tv ? '首播日期' : '上映日期';
     els.movieRuntimeLabel.textContent = tv ? '单集时长（分钟）' : '时长（分钟）';
     els.movieCreatorInputLabel.textContent = tv ? '主创' : '导演';
-    if (tv) tvStatusOptions(currentStatus || els.movieStatusInput.value);
-    else movieStatusOptions(currentStatus || els.movieStatusInput.value);
+    const current = currentStatus || els.movieStatusInput.value;
+    const movie = getState().movies.find(x => x.id === editingId);
+    const opts = [];
+    if (!movie?.watchHistory?.length) opts.push(['unwatched','未看']);
+    if (tv) opts.push(['watching','在看']);
+    opts.push(['watched',tv ? '已看完' : '看过']);
+    if (tv) opts.push(['paused','暂停'],['dropped','弃剧']);
+    els.movieStatusInput.innerHTML = opts
+      .map(([v, t]) => `<option value="${v}" ${v === current ? 'selected' : ''}>${t}</option>`)
+      .join('');
+    showStatusFields();
   }
   function openMovieModal(id = null) {
+    lookup++;
+    els.tmdbMovieSearchBtn.disabled = false;
     editingId = id;
     const m = id ? getState().movies.find(x => x.id === id) : normalizeMovie({ mediaType: 'movie' });
     els.movieModalTitle.textContent = id ? '编辑影视资料' : '添加影视';
     els.movieMediaTypeInput.value = m?.mediaType === 'tv' ? 'tv' : 'movie';
-    updateMovieModalType(m?.personal.status || 'want');
+    els.movieExtras.open = false;
+    els.movieWantInput.checked = id ? Domain.wantsMovie(m) : false;
+    els.movieWatchDate.value = '';
+    els.movieSeason.value = m?.personal?.progress?.season || '';
+    els.movieEpisode.value = m?.personal?.progress?.episode || '';
+    updateMovieModalType(m ? Domain.displayStatus(m)[0] : 'unwatched');
     els.movieTitleInput.value = m?.info.title || '';
     els.movieOriginalTitleInput.value = m?.info.originalTitle || '';
     els.movieYearInput.value = m?.info.year || '';
@@ -209,8 +216,21 @@ CineverseFeatures.editor = function createEditor(
     const tmdbId = els.movieTmdbIdInput.value ? Number(els.movieTmdbIdInput.value) : null,
       type = els.movieMediaTypeInput.value === 'tv' ? 'tv' : 'movie';
     let m = editingId ? getState().movies.find(x => x.id === editingId) : null;
-    if (!m && tmdbId)
-      m = getState().movies.find(x => Number(x.info?.tmdbId) === tmdbId && x.mediaType === type);
+    if (editingId && !m) return toastMsg('片库已变化，请重新打开影片');
+    const wasWatched = Domain.isWatched(m);
+    const duplicate = tmdbId && getState().movies.find(x => x !== m && Number(x.info?.tmdbId) === tmdbId && x.mediaType === type);
+    if (duplicate) {
+      setTmdbSearchState(`《${duplicate.info.title}》已在影视库中，请直接编辑已有作品。`, 'bad');
+      els.movieExtras.open = true;
+      return;
+    }
+    const status = els.movieStatusInput.value || 'unwatched';
+    const season = Number(els.movieSeason.value) || null, episode = Number(els.movieEpisode.value) || null;
+    if (!els.movieProgress.hidden && ((Number(els.movieSeasonsInput.value) > 0 && season > Number(els.movieSeasonsInput.value)) ||
+        (Number(els.movieEpisodesInput.value) > 0 && episode > Number(els.movieEpisodesInput.value)))) {
+      toastMsg('观看进度超过作品总季数或总集数，请核对');
+      return;
+    }
     if (!m) {
       m = normalizeMovie({ id: uid(), mediaType: type });
       getState().movies.push(m);
@@ -234,11 +254,14 @@ CineverseFeatures.editor = function createEditor(
     m.info.genres = splitList(els.movieGenresInput.value);
     m.info.overview = els.movieOverviewInput.value.trim();
     m.info.posterUrl = els.moviePosterInput.value.trim();
-    m.personal.status = els.movieStatusInput.value;
-    m.personal.rating = els.movieRatingInput.value !== '' ? Number(els.movieRatingInput.value) : null;
+    m.personal.want = Boolean(els.movieWantInput.checked);
+    m.personal.status = status === 'unwatched' && m.personal.want ? 'want' : status;
+    if (type !== 'tv' || ['unwatched','watched'].includes(status)) delete m.personal.progress;
+    else m.personal.progress = { season, episode };
+    Domain.editRating(m, els.movieRatingInput.value);
     m.personal.tags = splitList(els.movieTagsInput.value);
-    if (m.personal.status === 'watched' && !m.watchHistory.length)
-      m.watchHistory = [{ date: localToday(), rating: m.personal.rating, note: '', venue: '' }];
+    if (status === 'watched' && !m.watchHistory.length && (els.movieWatchDate.value || !editingId || !wasWatched))
+      window.CineversePlan.recordWatch(m, { date:els.movieWatchDate.value, rating:m.personal.rating, note:'', venue:'' });
     m.updatedAt = new Date().toISOString();
     if (m.info.tmdbId && !movieNeedsTmdb(m)) removeMatchRow(m.id);
     commit();
@@ -249,17 +272,23 @@ CineverseFeatures.editor = function createEditor(
     if (!editingId) return;
     const m = getState().movies.find(x => x.id === editingId);
     if (!m) return;
-    if (!confirm(`删除《${m.info.title}》？`)) return;
-    getState().movies = getState().movies.filter(x => x.id !== m.id);
+    if (!confirm(`从影视库移除《${m.info.title}》及其 ${m.watchHistory.length} 条观看记录、${m.plans.length} 条计划和个人标记？`)) return;
+    Domain.removeMovie(getState(), m.id);
     unselect(m.id);
     commit();
     els.movieModal.close();
+    if (location.hash.startsWith('#detail/')) setView('library');
     toastMsg('已删除作品');
   }
 
   function bind() {
     els.addMovieBtn.addEventListener('click', () => openMovieModal());
     els.quickAdd.addEventListener('click', () => openMovieModal());
+    els.movieModal.addEventListener('close',()=>{ if(!els.movieModal.open) lookup++; });
+    for (const event of ['cineverse:account-change','cineverse:backup-restored']) window.addEventListener?.(event, () => {
+      lookup++;
+      if (els.movieModal.open) els.movieModal.close();
+    });
     els.movieModalClose.addEventListener('click', () => els.movieModal.close());
     els.movieCancelBtn.addEventListener('click', () => els.movieModal.close());
     els.movieDeleteBtn.addEventListener('click', deleteEditing);
@@ -267,7 +296,11 @@ CineverseFeatures.editor = function createEditor(
       e.preventDefault();
       saveMovieFromModal();
     });
+    els.movieStatusInput.addEventListener('change', showStatusFields);
     els.movieMediaTypeInput.addEventListener('change', () => {
+      lookup++;
+      els.tmdbMovieSearchBtn.disabled = false;
+      els.movieTmdbIdInput.value = '';
       updateMovieModalType();
       renderTmdbCandidates([]);
       setTmdbSearchState('');

@@ -33,6 +33,7 @@
         cell += current;
       }
     }
+    if (quoted) throw new Error('CSV 引号未闭合');
     if (cell || row.length) {
       row.push(cell);
       rows.push(row);

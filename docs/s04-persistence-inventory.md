@@ -1,5 +1,7 @@
 # S04 persistence inventory
 
+> 这是 S04 时的历史清单。2026-12-26 起，前台导入经 `features/imports.js` 预览并由 `app-main-v1.js` 提交，状态网关先持久化再替换。旧状态拦截器及重复的导入、统计和首页增强已移除。当前职责与验证命令见 [README](../README.md) 和 [技术决策](../DECISIONS.md)。
+
 基线：main `2fa89df12953c76fb4da0bd1ed6bf4333381d0a0`。本清单只记录会改变 `movie-collection-v2` 或其同步状态的实际入口；主题、引语、sessionStorage 和评分缓存不列为状态写入阻塞项。
 
 ## 已确认的 movie-collection-v2 写入入口

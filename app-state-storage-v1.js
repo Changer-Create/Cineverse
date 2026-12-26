@@ -14,6 +14,7 @@
     };
     center.rows = Array.isArray(center.rows) ? [...center.rows] : [];
     center.resumeIds = Array.isArray(center.resumeIds) ? [...center.resumeIds] : [];
+    center.paused = center.resumeIds.length > 0;
     return center;
   }
 
@@ -29,10 +30,22 @@
 
   function normalizeMovie(movie = {}) {
     const normalizeType = value => ['movie', 'tv', 'unknown'].includes(String(value || '')) ? String(value) : 'movie';
-    if (movie.info) return {
+    // Flat V1 exports may already contain notes and plans. Keep them when upgrading.
+    if (!movie.info) {
+      const { id, mediaType, personal, watchHistory, plans, external, watched, createdAt, updatedAt, radar, ...info } = movie;
+      const history = Array.isArray(watchHistory) ? watchHistory : watched ? [{ date:null, rating:null, note:'', venue:'' }] : [];
+      return normalizeMovie({
+        id, mediaType, info, external, createdAt:createdAt || updatedAt, updatedAt, radar,
+        personal: { status:history.length || watched ? 'watched' : 'want', ...personal },
+        watchHistory:history, plans:(plans || []).map(plan => typeof plan === 'string' ? {month:plan,status:'planned'} : plan)
+      });
+    }
+    return {
+      ...movie,
       id:movie.id || uid(),
       mediaType:normalizeType(movie.mediaType || movie.info.mediaType),
       info:{
+        ...movie.info,
         title:movie.info.title || '', originalTitle:movie.info.originalTitle || '',
         year:movie.info.year ? Number(movie.info.year) : null,
         releaseDate:movie.info.releaseDate || movie.info.firstAirDate || '',
@@ -52,8 +65,10 @@
         doubanId:movie.info.doubanId || movie.doubanId || null
       },
       personal:{
-        status:movie.personal?.status || 'want',
-        want:movie.personal?.want == null ? (movie.personal?.status || 'want') === 'want' : Boolean(movie.personal.want),
+        ...movie.personal,
+        status:movie.personal?.status === 'follow' ? (movie.watchHistory?.length ? 'watched' : 'unwatched') : (movie.personal?.status || 'want'),
+        ...(movie.personal?.progress ? { progress:structuredClone(movie.personal.progress) } : {}),
+        want:movie.personal?.status === 'follow' || (movie.personal?.want ?? ((movie.personal?.status || 'want') === 'want')),
         rating:movie.personal?.rating !== '' && movie.personal?.rating != null ? Number(movie.personal.rating) : null,
         tags:Array.isArray(movie.personal?.tags) ? movie.personal.tags : splitList(movie.personal?.tags),
         shortReview:movie.personal?.shortReview || '', favorite:Boolean(movie.personal?.favorite)
@@ -65,38 +80,24 @@
       updatedAt:movie.updatedAt || new Date().toISOString(),
       external:movie.external || {}
     };
-    return {
-      id:movie.id || uid(), mediaType:normalizeType(movie.mediaType),
-      info:{
-        title:movie.title || '', originalTitle:'', year:movie.year ? Number(movie.year) : null,
-        releaseDate:'', firstAirDate:'', lastAirDate:'', numberOfSeasons:null,
-        numberOfEpisodes:null, tvStatus:'',
-        directors:Array.isArray(movie.directors) ? movie.directors : splitList(movie.directors),
-        countries:Array.isArray(movie.countries) ? movie.countries : splitList(movie.countries),
-        runtime:movie.runtime ? Number(movie.runtime) : null, genres:[], posterUrl:movie.posterUrl || '',
-        overview:'', tmdbId:movie.tmdbId || null, doubanId:movie.doubanId || null
-      },
-      personal:{ status:movie.watched ? 'watched' : 'want', rating:null, tags:[], shortReview:'', favorite:false },
-      watchHistory:movie.watched ? [{ date:null, rating:null, note:'', venue:'' }] : [],
-      plans:(movie.plans || []).map(plan => typeof plan === 'string' ? { month:plan, status:'planned' } : plan),
-      radar:{ discovered:false, ignored:false },
-      createdAt:movie.updatedAt || new Date().toISOString(),
-      updatedAt:movie.updatedAt || new Date().toISOString(), external:movie.external || {}
-    };
   }
 
   function normalizeState(candidate = {}) {
+    // Give older radar items stable IDs once so that preview, ignore and restore select the same item.
+    const home = { ...structuredClone(EMPTY_HOME), ...(candidate.home || {}) };
+    if (Array.isArray(home.radar)) home.radar = home.radar.filter(Boolean).map(item =>
+      ({ ...item, id:String(item.id || 'radar-'+uid()) }));
     return {
       ...candidate,
       movies:(candidate.movies || []).map(normalizeMovie),
       settings:normalizeSettings(candidate.settings),
-      home:{ ...structuredClone(EMPTY_HOME), ...(candidate.home || {}) },
+      home,
       tmdbMatchCenter:normalizeMatchCenter(candidate.tmdbMatchCenter)
     };
   }
 
-  function persist(state) {
-    localStorage.setItem(V2_KEY, JSON.stringify(state));
+  function persist(state, serialized = JSON.stringify(state)) {
+    localStorage.setItem(V2_KEY, serialized);
     return state;
   }
 
@@ -128,15 +129,22 @@
 
   function createStore(initialState = load()) {
     let state = initialState;
+    // An open tab can already be stale when the user selects a file.
+    let lastSaved = localStorage.getItem(V2_KEY);
     const listeners = new Set();
     let contextVersion = 0;
     return Object.freeze({
       getState:() => state,
       getContextVersion:() => contextVersion,
+      matchesStorage:() => localStorage.getItem(V2_KEY) === lastSaved,
       replace(nextState, metadata = {}) {
+        if (metadata.persist !== false) {
+          const serialized = JSON.stringify(nextState);
+          persist(nextState, serialized);
+          lastSaved = serialized;
+        }
         if (metadata.contextReplace) contextVersion += 1;
         state = nextState;
-        if (metadata.persist !== false) persist(state);
         if (!metadata.silent) listeners.forEach(listener => listener(state, metadata));
         return state;
       },
@@ -178,8 +186,8 @@
           movie.personal = movie.personal || {};
           movie.personal.want = Boolean(wanted);
           const watched = Array.isArray(movie.watchHistory) && movie.watchHistory.length > 0;
-          if (wanted && !watched) movie.personal.status = 'want';
-          if (!wanted && movie.personal.status === 'want') movie.personal.status = watched ? 'watched' : 'follow';
+          if (wanted && !watched && ['follow','unwatched','want'].includes(movie.personal.status)) movie.personal.status = 'want';
+          if (!wanted && movie.personal.status === 'want') movie.personal.status = watched ? 'watched' : 'unwatched';
         }, 'want');
       },
       setRating(movieId, rating) {
@@ -191,6 +199,10 @@
       },
       appendWatchRecord(movieId, record) {
         return updateMovie(movieId, movie => {
+          if (window.CineversePlan) {
+            window.CineversePlan.recordWatch(movie, structuredClone(record));
+            return;
+          }
           movie.watchHistory = Array.isArray(movie.watchHistory) ? movie.watchHistory : [];
           movie.watchHistory.push(structuredClone(record));
           movie.personal = movie.personal || {};
@@ -226,6 +238,7 @@
     return Object.freeze({
       getState:() => store.getState(),
       getContextVersion:() => store.getContextVersion(),
+      matchesStorage:() => store.matchesStorage(),
       snapshot:() => structuredClone(store.getState()),
       replace(nextState, metadata = {}) {
         return store.replace(nextState, metadata);
