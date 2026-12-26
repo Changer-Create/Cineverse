@@ -25,7 +25,11 @@ for (const root of roots) {
 for (const file of retired) {
   if (existsSync(file)) failures.push(`retired implementation returned: ${file}`);
 }
-for (const file of readdirSync('.').filter(file => extname(file) === '.js')) {
+const scripts = [
+  ...readdirSync('.'),
+  ...readdirSync('features').map(name => `features/${name}`)
+];
+for (const file of scripts.filter(file => extname(file) === '.js')) {
   const check = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' });
   if (check.status !== 0) failures.push(`${file} has invalid syntax: ${check.stderr.trim()}`);
 }

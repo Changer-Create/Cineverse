@@ -1,21 +1,7 @@
-const fs = require('node:fs');
-const path = require('node:path');
-const { spawn } = require('node:child_process');
-const { chromium } = require('playwright');
+const { startSite, launchBrowser } = require('./site.cjs');
 
-const ROOT = path.resolve(__dirname, '../..');
-const BASE = 'http://127.0.0.1:8765';
 let server;
 let browser;
-
-const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-async function waitForServer() {
-  for (let i = 0; i < 40; i += 1) {
-    try { if ((await fetch(`${BASE}/index.html`)).ok) return; } catch {}
-    await wait(250);
-  }
-  throw new Error('local server did not become ready');
-}
 
 async function openScenario() {
   const context = await browser.newContext({
@@ -90,7 +76,7 @@ async function openScenario() {
       movies: [{ id: 'movie-a', info: { title: 'A 的本地影片' } }]
     }));
   });
-  await page.goto(`${BASE}/index.html#home`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${server.base}/index.html#home`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.__cloudIsolation.requests.meta['user-a'] === 1);
   return { page, context };
 }
@@ -155,9 +141,8 @@ async function fullRowSwitchScenario() {
 }
 
 async function main() {
-  server = spawn('python3', ['-m', 'http.server', '8765', '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
-  await waitForServer();
-  browser = await chromium.launch({ headless: true });
+  server = await startSite();
+  browser = await launchBrowser();
   await metadataSwitchScenario();
   await fullRowSwitchScenario();
   console.log('Account context isolation regression passed.');
@@ -168,5 +153,5 @@ main().catch(error => {
   process.exitCode = 1;
 }).finally(async () => {
   try { await browser?.close(); } catch {}
-  try { server?.kill('SIGTERM'); } catch {}
+  await server?.close();
 });
