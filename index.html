@@ -7,8 +7,8 @@
 <meta http-equiv="Cache-Control" content="no-store, no-cache, must-revalidate" />
 <meta http-equiv="Pragma" content="no-cache" />
 <title>光影宇宙</title>
-<link rel="stylesheet" href="app-shell-v1.css?v=20261001-readability-r2">
-  <link rel="stylesheet" href="ui-theme-nature-v2.css?v=20261005-stats-contrast">
+<link rel="stylesheet" href="app-shell-v1.css?v=20261226-cross-device">
+  <link rel="stylesheet" href="ui-theme-nature-v2.css?v=20261226-cross-device">
 </head>
 <body>
 <div class="theme-backdrop" aria-hidden="true"></div>
@@ -41,7 +41,10 @@
       <div></div>
       <div class="top-actions">
         <button class="icon-btn" title="快速添加" id="quickAdd">＋</button>
-        <div class="profile"><div class="avatar" id="profileAvatar"></div><div><div class="name" id="profileName">电影爱好者</div><div class="role hidden" id="profileRole"></div></div></div>
+        <button type="button" class="profile" aria-label="光影账户" aria-haspopup="dialog">
+          <span class="avatar" id="profileAvatar"></span>
+          <span class="profile-copy"><span class="name" id="profileName">电影爱好者</span><span class="role hidden" id="profileRole"></span></span>
+        </button>
       </div>
     </header>
 
@@ -88,7 +91,7 @@
         <div class="panel-head"><div class="panel-title"><span class="star">✦</span> 本周电影雷达 <span class="panel-kicker">为你精选的值得关注</span></div><button class="link-btn" data-view-link="radar">查看全部 ›</button></div>
         <div class="radar-grid" id="radarGrid"></div>
       </section>
-      <section class="panel" id="plan"><div class="panel-head"><div class="panel-title">本月观影计划</div><button class="link-btn" data-view-link="plan">查看日历 ›</button></div><div class="plan"><div class="plan-top"><div><div class="plan-count"><span id="planTopDone">0</span> / <span id="planTopAll">0</span></div><div class="stat-note" id="homePlanMonthLabel">本月</div></div><div style="text-align:right"><div class="plan-count" id="planPercent">0%</div><div class="stat-note">完成率</div></div></div><div class="progress"><i id="planBar"></i></div><div class="plan-list" id="planList"></div></div></section>
+      <section class="panel" id="plan"><div class="panel-head"><div class="panel-title">本月观影计划</div><button class="link-btn" data-view-link="plan">查看计划 ›</button></div><div class="plan"><div class="plan-top"><div><div class="plan-count"><span id="planTopDone">0</span> / <span id="planTopAll">0</span></div><div class="stat-note" id="homePlanMonthLabel">本月</div></div><div style="text-align:right"><div class="plan-count" id="planPercent">0%</div><div class="stat-note">完成率</div></div></div><div class="progress"><i id="planBar"></i></div><div class="plan-list" id="planList"></div><button type="button" class="link-btn hidden" id="homePlanToggle" aria-controls="planList" aria-expanded="false"></button></div></section>
       <section class="panel insight">
         <div class="panel-head"><div class="panel-title">这一月的星图</div></div>
         <div class="insight-body">
@@ -120,7 +123,7 @@
 
         <section class="library-tools">
           <div class="filter-grid">
-            <div class="filter-cell filter-search"><label>搜索</label><input id="libKeyword" type="search" placeholder="片名 / 导演 / 国家 / 标签…"></div>
+            <div class="filter-cell filter-search"><label for="libKeyword">搜索</label><input id="libKeyword" type="search" placeholder="片名、导演、地区、标签"></div>
             <div class="filter-cell"><label>作品类型</label><input id="libMediaType" data-manual-list="libMediaTypeOptions" placeholder="全部 / 输入搜索"><datalist id="libMediaTypeOptions"><option value="全部"></option><option value="电影"></option><option value="剧集"></option><option value="待识别"></option></datalist></div>
             <div class="filter-cell"><label>年份</label><input id="libYear" data-manual-list="libYearOptions" placeholder="全部 / 输入年份"><datalist id="libYearOptions"></datalist><button class="exclude-toggle" data-exclude="year">包含</button></div>
             <div class="filter-cell"><label>导演</label><input id="libDirector" data-manual-list="libDirectorOptions" placeholder="全部 / 输入导演"><datalist id="libDirectorOptions"></datalist><button class="exclude-toggle" data-exclude="director">包含</button></div>
@@ -144,6 +147,11 @@
               <button class="tool-btn" id="bulkAddTitlesBtn">＋ 批量添加片名</button>
               <button class="tool-btn gold" id="addMovieBtn">＋ 添加影视</button>
             </div>
+            <div class="library-more-row">
+              <button type="button" class="tool-btn" id="libraryMoreBtn" aria-expanded="false" aria-controls="libraryMore">更多操作</button>
+              <span id="libResultCount" role="status"></span>
+            </div>
+            <div id="libraryMore" hidden></div>
           </div>
           <div class="batch-tmdb-inline hidden" id="batchTmdbInline">
             <div class="batch-tmdb-inline-copy"><span class="batch-tmdb-pulse">✦</span><span id="batchTmdbInlineText">准备补全…</span></div>
@@ -166,7 +174,20 @@
               <button id="libLastPage"><span class="edge-label">末页 »</span><span class="hidden edge-icon">»</span></button>
             </div>
           </div>
-        </section>
+          <div class="batch-bar hidden" id="batchBar" role="group" aria-label="批量操作">
+        <button type="button" id="batchCount" aria-live="polite" aria-haspopup="dialog" title="查看已选影片">已选 0 部</button>
+        <button type="button" class="danger" id="batchCancel">退出多选</button>
+        <button type="button" data-batch-status="want">标记想看</button>
+        <button type="button" data-batch-status="watched">标记已看</button>
+        <button type="button" id="batchSelectShown">全选当前页</button>
+        <button type="button" id="batchPlan">加入本月</button>
+      </div>
+      <dialog id="batchSelection" class="movie-modal" aria-labelledby="batchSelectionTitle">
+        <div class="modal-head"><h3 id="batchSelectionTitle">已选影片</h3><button type="button" class="modal-close" aria-label="关闭已选影片" id="batchClose">×</button></div>
+        <ul id="batchItems"></ul>
+        <div class="modal-foot"><button type="button" id="batchClear">清空选择</button></div>
+      </dialog>
+    </section>
       </div>
     </section>
 
@@ -181,9 +202,12 @@
               <div class="match-lastscan" id="matchLastScan">尚未运行集中扫描</div>
             </div>
             <div class="match-actions">
+              <button type="button" class="match-more" id="matchMore" aria-expanded="false" aria-controls="matchExtraActions matchStats">扫描详情</button>
+              <div id="matchExtraActions">
               <button id="matchResetSkipped" type="button">恢复暂缓项目</button>
               <button id="matchRetryProblems" type="button">重试无结果 / 失败</button>
               <button id="matchDedupSeasons" type="button">合并豆瓣分季</button>
+              </div>
               <button id="matchPauseResume" type="button" disabled>暂停扫描</button>
               <button class="primary" id="matchStartScan" type="button">✦ 扫描未匹配影视</button>
             </div>
@@ -192,7 +216,7 @@
             <div class="match-progress-head"><b id="matchProgressText">准备扫描…</b><span id="matchProgressPct">0%</span></div>
             <div class="match-progress-track"><i id="matchProgressBar"></i></div>
           </div>
-          <div class="match-stats">
+          <div class="match-stats" id="matchStats">
             <div class="match-stat"><span>本次扫描</span><b id="matchStatTotal">0</b><small>进入本轮匹配流程</small></div>
             <div class="match-stat"><span>自动匹配</span><b id="matchStatAuto">0</b><small>无需人工确认</small></div>
             <div class="match-stat"><span>待你确认</span><b id="matchStatPending">0</b><small>存在多个候选</small></div>
@@ -210,7 +234,7 @@
               <button class="match-tab" data-match-tab="skipped">暂缓</button>
               <button class="match-tab" data-match-tab="all">全部未处理</button>
             </div>
-            <div class="match-search"><input id="matchKeyword" type="search" placeholder="搜索中文名 / 外文原名 / 豆瓣 ID…"></div>
+            <div class="match-search"><input id="matchKeyword" aria-label="搜索匹配记录" type="search" placeholder="搜索中文名 / 外文原名 / 豆瓣 ID…"></div>
           </div>
           <div class="match-list" id="matchList"></div>
         </section>
@@ -243,9 +267,9 @@
                 <button class="radar-tab" data-radar-tab="history">雷达历史</button>
               </div>
               <div class="radar-filter-row">
-                <input id="radarKeyword" type="search" placeholder="搜索片名 / 推荐理由 / 来源…">
-                <select id="radarMatch"><option value="">全部匹配度</option><option value="90">90% 以上</option><option value="80">80% 以上</option><option value="70">70% 以上</option></select>
-                <select id="radarSort"><option value="matchDesc">匹配度优先</option><option value="publicDesc">公众口碑优先</option><option value="releaseAsc">上映日期优先</option><option value="newest">最近发现</option></select>
+                <input id="radarKeyword" aria-label="搜索雷达推荐" type="search" placeholder="搜索片名 / 推荐理由 / 来源…">
+                <select id="radarMatch" aria-label="匹配度"><option value="">全部匹配度</option><option value="90">90% 以上</option><option value="80">80% 以上</option><option value="70">70% 以上</option></select>
+                <select id="radarSort" aria-label="雷达排序"><option value="matchDesc">匹配度优先</option><option value="publicDesc">公众口碑优先</option><option value="releaseAsc">上映日期优先</option><option value="newest">最近发现</option></select>
               </div>
             </div>
             <div class="radar-page-grid" id="radarPageGrid"></div>
@@ -299,7 +323,7 @@
             <div class="watch-timeline detail-watch-primary" id="detailWatchList"></div>
             <div class="watch-side">
               <div class="watch-stats"><div class="watch-stat"><b id="detailWatchCount">0</b><span>观看次数</span></div><div class="watch-stat"><b id="detailFirstWatch">—</b><span>首次观看</span></div><div class="watch-stat watch-stat-total-minutes"><b id="detailTotalMinutes">0</b><span>累计分钟</span></div></div>
-              <div class="rating-trend"><h4>评分变化</h4><div class="trend-bars" id="detailTrend"></div></div>
+              <div class="rating-trend"><h4>评分变化</h4><p class="pan-hint" id="trendPanHint" hidden>左右滑动或按方向键查看全部评分</p><div class="trend-bars" id="detailTrend" data-pan-hint="trendPanHint" role="region" aria-label="历次评分，按观看时间排序"></div></div>
             </div>
             <section class="detail-subcard detail-related-block"><h3>该作品相关</h3><div class="related-grid" id="detailRelated"></div></section>
           </div>
@@ -313,13 +337,13 @@
         <section class="plan-hero">
           <div class="plan-title-row">
             <div><div class="eyebrow">MONTHLY CINEMA ORBIT</div><h2>月度观影计划 <span class="spark">✦</span></h2></div>
-            <div class="plan-month-nav"><button id="planPrevMonth" title="上个月">‹</button><div class="plan-month-label" id="planPageMonthLabel">本月</div><button id="planNextMonth" title="下个月">›</button><button id="planToday">回到本月</button><button class="plan-add-btn" id="planAddMovie">＋ 安排影视</button></div>
+            <div class="plan-month-nav"><button id="planPrevMonth" aria-label="上个月" title="上个月">‹</button><div class="plan-month-label" id="planPageMonthLabel">本月</div><button id="planNextMonth" aria-label="下个月" title="下个月">›</button><button id="planToday">回到本月</button><button class="plan-add-btn" id="planAddMovie">＋ 安排影视</button></div>
           </div>
           <div class="plan-page-stats">
             <div class="plan-page-stat"><span>本月计划</span><b id="planPageTotal">0</b><small>进入本月轨道的电影</small></div>
             <div class="plan-page-stat"><span>已经看完</span><b id="planPageDone">0</b><small>完成的观影约定</small></div>
             <div class="plan-page-stat"><span>完成率</span><b id="planPagePercent">0%</b></div>
-            <div class="plan-page-stat"><span>电影计划时长</span><b id="planPageMinutes">0</b></div>
+            <div class="plan-page-stat"><span>计划时长</span><div class="plan-duration"><b id="planPageMinutes">0</b> 分钟</div></div>
           </div>
         </section>
         <section class="plan-toolbar">
@@ -329,7 +353,8 @@
         <div class="plan-layout">
           <section class="plan-calendar-panel plan-calendar-wrap" id="planCalendarWrap">
             <div class="plan-panel-head"><h3 id="planCalendarTitle">本月</h3></div>
-            <div class="plan-calendar-scroll">
+            <p class="pan-hint" id="planPanHint" hidden>左右滑动或按方向键查看完整月历</p>
+            <div class="plan-calendar-scroll" data-pan-hint="planPanHint" role="region" aria-labelledby="planCalendarTitle">
             <div class="calendar-week"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>
             <div class="plan-calendar" id="planCalendar"></div>
             </div>
@@ -390,7 +415,7 @@
             <div><div class="eyebrow">CINEMA CONSTELLATION · YEAR IN REVIEW</div><h2>统计分析 <span class="spark">✦</span></h2><p>把一年的观影记录连成星图，看见你的节奏、偏爱与重逢。</p></div>
             <div class="stats-controls"><select id="statsYear"></select><button id="statsCopySummary">复制统计摘要</button></div>
           </div>
-          <div class="stats-summary">
+          <div class="stats-summary" id="statsSummary">
             <div class="stats-summary-card purple"><span>看过影视</span><b id="statsFilmCount">0</b></div>
             <div class="stats-summary-card"><span>电影</span><b id="statsMovieCount">0</b></div>
             <div class="stats-summary-card"><span>剧集</span><b id="statsTvCount">0</b></div>
@@ -400,12 +425,13 @@
             <div class="stats-summary-card"><span>9分以上</span><b id="statsNinePlus">0</b></div>
             <div class="stats-summary-card"><span>重看次数</span><b id="statsRewatch">0</b></div>
           </div>
+          <button type="button" class="link-btn" id="statsMore" aria-controls="statsSummary" aria-expanded="false">展开其余 5 项</button>
         </section>
 
         <div class="stats-layout">
           <section class="stats-card">
             <div class="stats-card-head"><div><h3 id="statsPaceTitle">年度观影节奏</h3><div class="stats-compare hidden" id="statsYearCompare"></div></div><div class="chart-legend"><span><i></i> <span id="statsPaceLegend">所选年份</span></span></div></div>
-            <div class="stats-card-body"><div class="stats-month-chart" id="statsMonthlyChart"></div></div>
+            <p class="pan-hint" id="statsPanHint" hidden>左右滑动或按方向键查看完整图表</p><div class="stats-card-body" data-pan-hint="statsPanHint" role="region" aria-labelledby="statsPaceTitle"><div class="stats-month-chart" id="statsMonthlyChart"></div></div>
           </section>
           <div class="stats-side">
             <section class="stats-card"><div class="stats-card-head"><h3>评分结构</h3><span id="statsRatedCount">0 条有评分记录</span></div><div class="stats-card-body"><div class="rating-donut-wrap"><div class="rating-donut" id="statsRatingDonut"><div class="rating-donut-center"><b id="statsDonutAvg">—</b><span>平均分</span></div></div><div class="donut-legend" id="statsRatingLegend"></div></div></div></section>
@@ -511,7 +537,6 @@
   </main>
 </div>
 
-<div class="batch-bar hidden" id="batchBar"><strong id="batchCount">已选 0 部</strong><button id="batchSelectShown">全选当前页</button><button data-batch-status="want">标记想看</button><button data-batch-status="watched">标记已看</button><button id="batchPlan">加入本月</button><button class="danger" id="batchCancel">退出多选</button></div>
 <dialog class="movie-modal batch-tmdb-modal" id="batchTmdbDialog">
   <div class="modal-head"><div><div class="eyebrow">BATCH METADATA COMPLETION</div><h3>TMDb 批量补全</h3></div><button type="button" id="batchTmdbClose">×</button></div>
   <div class="modal-body">
@@ -647,7 +672,7 @@
 <script src="app-douban-import-v1.js?v=20260822-2500"></script>
 <script src="app-state-storage-v1.js?v=20261001-association"></script>
 <script src="app-domain-model-v1.js?v=20261001-association"></script>
-<script src="app-router-v1.js?v=20260822-2015"></script>
+<script src="app-router-v1.js?v=20261226-cross-device"></script>
 <script src="app-plan-model-v1.js?v=20260822-1500"></script>
 <script src="app-tmdb-client-v1.js?v=20260909-a05"></script>
 <script src="app-tmdb-match-v1.js?v=20260822-2400"></script>
@@ -656,7 +681,8 @@
 <script src="verified-quotes-v1.js?v=20260822-1200"></script>
 <script src="score-cache-policy-v1.js?v=20261001-score"></script>
 <script src="public-score-service-v1.js?v=20261001-association"></script>
-<script src="app-main-v1.js?v=20261005-score-column"></script>
-<script src="content-center-runtime-v1.js?v=20261005-score-column"></script>
+<script src="home-plan-full-list-v1.js?v=20261226-cross-device"></script>
+<script src="app-main-v1.js?v=20261226-cross-device"></script>
+<script src="content-center-runtime-v1.js?v=20261226-cross-device"></script>
 </body>
 </html>

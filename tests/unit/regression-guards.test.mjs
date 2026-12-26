@@ -35,27 +35,31 @@ assert.ok(deleteStart >= 0 && deleteEnd > deleteStart, 'library deletion flow mu
 assert.doesNotMatch(deleteFlow, /reloadAfterCloudSync|location\.reload\s*\(/, 'library deletion must not reload the whole application');
 assert.match(deleteFlow, /const notified = saveState\(state, 'delete'\)/, 'library deletion must notify through the gateway');
 
-for (const asset of ['app-router-v1.js', 'app-library-model-v1.js']) {
-  assert.match(index, new RegExp(`${asset.replaceAll('.', '\\.') }\\?v=20260822-2015`));
+const runtime = readFileSync('content-center-runtime-v1.js','utf8');
+const versionedAssets = [
+  [index, ['app-shell-v1.css','ui-theme-nature-v2.css','app-router-v1.js','home-plan-full-list-v1.js','app-main-v1.js','content-center-runtime-v1.js']],
+  [runtime, ['nav-order.js','detail-page-unified-v1.js','radar-experience-v3.js','library-card-system-v2.css',
+    'library-filter-system-v1.js','home-month-insight-v2.js','watch-record-edit-v1.js','watch-history-pagination-v1.js',
+    'cloud-auth-v5.js','bug-feedback-v1.js','global-tmdb-search-v3.js','typography-v1.css','responsive-ui-v1.css']]
+];
+for (const [source,assets] of versionedAssets) {
+  for (const file of assets) assert.ok(source.includes(`${file}?v=20261226-cross-device"`), `Stale asset: ${file}`);
 }
+assert.ok(index.indexOf('home-plan-full-list-v1.js?') < index.indexOf('app-main-v1.js?'));
+assert.ok(!runtime.includes('home-plan-full-list-v1.js'));
+assert.match(index, /app-library-model-v1\.js\?v=20260822-2015/);
 assert.match(index, /app-state-storage-v1\.js\?v=20261001-association/);
 assert.match(index, /app-domain-model-v1\.js\?v=20261001-association/);
-assert.match(index, /content-center-runtime-v1\.js\?v=20261005-score-column/);
 assert.match(index, /app-tmdb-match-v1\.js\?v=20260822-2400/);
 assert.match(index, /app-douban-import-v1\.js\?v=20260822-2500/);
-assert.match(index, /app-main-v1\.js\?v=20261005-score-column/);
-  assert.match(index, /ui-theme-nature-v2\.css\?v=20261005-stats-contrast/);
 assert.match(index, /data-theme-preset="forest"/);
 assert.match(index, /data-theme-preset="snow"/);
 assert.match(index, /data-theme-preset="ocean"/);
 
-for (const asset of ['radar-20.js', 'rating-sync-v3.js', 'watch-record-edit-v1.js']) {
-  const version = asset === 'rating-sync-v3.js' ? '20260822-2300' : asset === 'radar-20.js' ? '20261001-radar-grid' : '20261001-readability-r2';
+for (const asset of ['radar-20.js', 'rating-sync-v3.js']) {
+  const version = asset === 'rating-sync-v3.js' ? '20260822-2300' : '20261001-radar-grid';
   assert.match(readFileSync('content-center-runtime-v1.js', 'utf8'), new RegExp(`${asset.replaceAll('.', '\\.') }\\?v=${version}`));
 }
-assert.match(readFileSync('content-center-runtime-v1.js', 'utf8'), /cloud-auth-v5\.js\?v=20261001-readability-r2/);
-
-console.log('Regression guard tests passed.');
 
 assert.match(readFileSync('content-center-runtime-v1.js','utf8'), /score-cache-policy-v1\.js\?v=20261001-score/);
 assert.match(readFileSync('content-center-runtime-v1.js','utf8'), /public-score-service-v1\.js\?v=20261001-association/);
@@ -71,5 +75,4 @@ assert.match(detail, /renderContext\.requestSeq !== requestSeq/);
 
 assert.ok(index.indexOf('score-cache-policy-v1.js?') < index.indexOf('app-main-v1.js?'));
 assert.ok(index.indexOf('public-score-service-v1.js?') < index.indexOf('app-main-v1.js?'));
-
-assert.match(readFileSync('content-center-runtime-v1.js','utf8'), /radar-experience-v3\.js\?v=20261001-radar-grid/);
+console.log('Regression guard tests passed.');

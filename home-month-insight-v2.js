@@ -247,7 +247,7 @@
         word-break:break-word;
       }
       #homeView .month-top-score-v3 strong{
-        color:#f5c66c;
+        color:var(--gold);
         font:600 var(--text-body) Georgia,"Times New Roman",serif;
       }
       #homeView .month-insight-metrics-v3{
@@ -277,7 +277,7 @@
         line-height:var(--leading-body);
       }
       #homeView .month-insight-metric-v3 span{
-        color:var(--muted);
+        color:var(--ui-note);
         font-size:var(--text-caption);
       }
       #homeView .month-top-work-v3.is-empty{display:block;padding:20px 14px}

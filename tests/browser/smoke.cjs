@@ -65,6 +65,18 @@ async function main() {
       }
     } catch {}
   });
+  // Isolated smoke tests never need a live account, a CDN or a feedback submission.
+  await page.addInitScript(() => {
+    window.supabase = { createClient:() => ({
+      auth:{ getSession:async()=>({data:{session:null}}), onAuthStateChange:()=>({data:{}}) }
+    }) };
+  });
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin === BASE) return route.continue();
+    if (route.request().resourceType()==='image') return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="150"/>'});
+    return route.fulfill({status:200,contentType:'application/json',body:'[]'});
+  });
   await page.route('**/functions/v1/tmdb-proxy', route => {
     const request = route.request().postDataJSON();
     const match = request?.path?.match(/^\/(movie|tv)\/(\d+)$/);
@@ -137,6 +149,11 @@ async function main() {
     await page.screenshot({ path: path.join(ARTIFACTS, `library-${viewport.width}.png`), fullPage: false });
   }
 
+  await require('./responsive-checks.cjs')({page,check,fixture});
+  check('no uncaught errors after navigation', report.pageErrors.length===0, report.pageErrors.join('\n'));
+  check('no missing local resources after navigation', report.localHttpErrors.length===0, report.localHttpErrors.join('\n'));
+  await page.setViewportSize({width:1440,height:900});
+  await page.goto(`${BASE}/index.html#home`);
   await page.screenshot({ path: path.join(ARTIFACTS, 'home-1440.png'), fullPage: false });
   fs.writeFileSync(path.join(ARTIFACTS, 'server.log'), serverLog.join(''));
   fs.writeFileSync(path.join(ARTIFACTS, 'report.json'), JSON.stringify(report, null, 2));

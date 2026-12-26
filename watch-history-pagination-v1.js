@@ -101,19 +101,19 @@
         min-height:0;
         align-self:start;
         display:grid;
-        grid-template-rows:auto 38px;
+        grid-template-rows:auto auto;
         gap:10px;
       }
       #detailView .detail-unified-lower .watch-history-paged #detailWatchList{
         grid-column:auto!important;
         grid-row:auto!important;
         width:100%;
-        height:clamp(420px,48vh,510px);
-        min-height:420px;
-        max-height:510px;
+        height:auto;
+        min-height:0;
+        max-height:none;
         display:grid;
-        grid-template-rows:repeat(3,minmax(0,1fr));
-        grid-auto-rows:0;
+        grid-template-rows:none;
+        grid-auto-rows:auto;
         gap:10px;
         align-content:stretch!important;
         align-self:start!important;
@@ -126,7 +126,7 @@
       }
       #detailView #detailWatchList .watch-entry{
         min-height:0!important;
-        height:100%!important;
+        height:auto!important;
         max-height:none!important;
         overflow:hidden!important;
         align-items:start;
@@ -134,17 +134,12 @@
       #detailView #detailWatchList .watch-entry.watch-page-hidden{
         display:none!important;
       }
-      #detailView #detailWatchList .watch-copy{
-        display:-webkit-box;
-        -webkit-box-orient:vertical;
-        -webkit-line-clamp:4;
-        line-clamp:4;
-        overflow:hidden!important;
-        text-overflow:ellipsis;
-        max-height:6.4em;
-        overflow-wrap:anywhere;
-        word-break:break-word;
-      }
+      #detailView #detailWatchList .watch-copy{overflow-wrap:anywhere;word-break:break-word}
+      #detailView .watch-copy p{margin:4px 0 0;white-space:pre-wrap}
+      #detailView .watch-note summary{cursor:pointer;list-style:none;min-height:44px}
+      #detailView .watch-note summary span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+      #detailView .watch-note summary b{display:block;color:var(--ui-action);font-size:var(--text-control);padding:6px 0}
+      #detailView .watch-note[open] summary span{display:none}
       #detailView .watch-history-pager{
         min-height:38px;
         display:flex;
@@ -188,20 +183,13 @@
           grid-row:auto;
         }
       }
-      @media(max-width:760px){
-        #detailView .detail-unified-lower .watch-history-paged #detailWatchList{
-          height:520px;
-          min-height:520px;
-          max-height:520px;
-        }
-        #detailView #detailWatchList .watch-copy{
-          -webkit-line-clamp:3;
-          line-clamp:3;
-          max-height:4.8em;
-        }
-      }
     `;
     document.head.appendChild(style);
+    document.addEventListener('toggle', event=>{
+      if(event.target.matches?.('details.watch-note')) {
+        event.target.querySelector('summary b').textContent=event.target.open?'收起笔记':'展开笔记';
+      }
+    },true);
   }
 
   function boot() {

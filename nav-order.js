@@ -62,6 +62,13 @@
     if(!FRONT_PAGE)return false;
     const nav=document.querySelector('.sidebar .nav');
     if(!nav)return false;
+    const shortNames = {home:'首页',library:'片库',match:'匹配',radar:'雷达',plan:'计划',stats:'分析',settings:'设置'};
+    for(const link of nav.querySelectorAll('a')){
+      const label = link.querySelector('span:not(.ico)')?.textContent?.trim();
+      if (label) link.setAttribute('aria-label',label);
+      link.querySelector('.ico')?.setAttribute('aria-hidden','true');
+      if (shortNames[link.dataset.view]) link.dataset.short=shortNames[link.dataset.view];
+    }
     const children=[...nav.children].filter(el=>keyOf(el));
     if(!children.length)return false;
     const byKey=new Map(children.map(el=>[keyOf(el),el]));
@@ -84,7 +91,7 @@
     observer=new MutationObserver(records=>{
       if(records.some(record=>record.type==='childList'))schedule();
     });
-    observer.observe(nav,{childList:true});
+    observer.observe(nav,{childList:true,subtree:true,characterData:true});
   }
 
   function boot(){
