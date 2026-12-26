@@ -116,6 +116,13 @@ async function main() {
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForTimeout(250);
     check(`theme ${theme} survives refresh`, await page.evaluate(value => JSON.parse(localStorage.getItem('movie-collection-v2')).settings.themePreset === value, theme));
+    check(`theme ${theme} keeps controls legible over wallpaper`,await page.evaluate(theme=>{
+      const style=selector=>getComputedStyle(document.querySelector(selector));
+      const solid=selector=>style(selector).backgroundColor.startsWith('rgb(');
+      const light=theme==='ocean'||theme==='snow';
+      return solid('#detailBack')&&solid('#libraryView .library-action-strip')&&
+        (!light||['.match-hero','.settings-hero'].every(selector=>style(selector).backgroundColor!=='rgba(0, 0, 0, 0)'));
+    },theme));
   }
 
   await page.setViewportSize({ width: 1024, height: 768 });

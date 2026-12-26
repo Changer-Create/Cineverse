@@ -36,8 +36,9 @@ assert.doesNotMatch(deleteFlow, /reloadAfterCloudSync|location\.reload\s*\(/, 'l
 assert.match(deleteFlow, /const notified = saveState\(state, 'delete'\)/, 'library deletion must notify through the gateway');
 
 const runtime = readFileSync('content-center-runtime-v1.js','utf8');
+assert.ok(index.includes('ui-theme-nature-v2.css?v=20261226-wallpaper'));
 const versionedAssets = [
-  [index, ['app-shell-v1.css','ui-theme-nature-v2.css','app-router-v1.js','home-plan-full-list-v1.js','app-main-v1.js','content-center-runtime-v1.js']],
+  [index, ['app-shell-v1.css','app-router-v1.js','home-plan-full-list-v1.js','app-main-v1.js','content-center-runtime-v1.js']],
   [runtime, ['nav-order.js','detail-page-unified-v1.js','radar-experience-v3.js','library-card-system-v2.css',
     'library-filter-system-v1.js','home-month-insight-v2.js','watch-record-edit-v1.js','watch-history-pagination-v1.js',
     'cloud-auth-v5.js','bug-feedback-v1.js','global-tmdb-search-v3.js','typography-v1.css','responsive-ui-v1.css']]
