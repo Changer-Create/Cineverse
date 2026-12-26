@@ -2,42 +2,17 @@
   'use strict';
   if (/(?:^|\/)(?:admin|admin-console)\.html$/i.test(location.pathname)) return;
 
-  const STORAGE_KEY = 'movie-collection-v2';
   const $ = id => document.getElementById(id);
-  const safeParse = raw => { try { return JSON.parse(raw); } catch { return null; } };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({
     '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
   }[ch]));
   const escAttr = esc;
-  const currentMonth = () => {
-    const d = new Date();
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
-  };
-  const isSeasonSourceWatch = (movie, watch) => movie?.mediaType === 'tv'
-    && Number(watch?.sourceSeason) > 0
-    && Boolean(watch?.sourceDoubanId || String(watch?.venue || '').includes('豆瓣'));
-
-  function monthRows(state) {
-    const month = currentMonth();
-    const rows = [];
-    for (const movie of (state?.movies || [])) {
-      for (const watch of (movie?.watchHistory || [])) {
-        if (!String(watch?.date || '').startsWith(month)) continue;
-        if (isSeasonSourceWatch(movie, watch)) continue;
-        rows.push({ movie, watch });
-      }
-    }
-    return rows;
-  }
-
   function ratingOf(row) {
     const watchRating = Number(row?.watch?.rating);
     return Number.isFinite(watchRating) && watchRating > 0 ? watchRating : null;
   }
 
-  function compute() {
-    const state = safeParse(localStorage.getItem(STORAGE_KEY)) || {};
-    const rows = monthRows(state);
+  function compute(rows) {
     const watchedCount = new Set(rows.map(row => row.movie?.id).filter(Boolean)).size;
     const ratedRows = rows.map(row => ({ row, rating: ratingOf(row) })).filter(x => x.rating != null);
     const avg = ratedRows.length
@@ -90,9 +65,9 @@
     return body;
   }
 
-  function render() {
+  function render(rows) {
     if (!ensureLayout()) return;
-    const { watchedCount, avg, top } = compute();
+    const { watchedCount, avg, top } = compute(rows);
     const work = $('monthTopWorkV3');
     const poster = $('monthTopPosterV3');
     const title = $('monthTopTitleV3');
@@ -107,6 +82,8 @@
 
     if (!top?.movie) {
       work.removeAttribute('data-open-detail');
+      work.removeAttribute('role');
+      work.removeAttribute('tabindex');
       work.classList.add('is-empty');
       poster.innerHTML = '<div class="month-top-poster-empty-v3">✦</div>';
       title.textContent = '本月还没有评分作品';
@@ -122,6 +99,8 @@
       : String(movie?.info?.directors || '').trim();
 
     work.classList.remove('is-empty');
+    work.setAttribute('role','link');
+    work.tabIndex = 0;
     if (movie?.id) work.dataset.openDetail = String(movie.id);
     else work.removeAttribute('data-open-detail');
     poster.innerHTML = posterUrl
@@ -291,35 +270,6 @@
     document.head.appendChild(style);
   }
 
-  let queued = false;
-  function queueRender() {
-    if (queued) return;
-    queued = true;
-    requestAnimationFrame(() => {
-      queued = false;
-      render();
-    });
-  }
-
-  const originalSetItem = Storage.prototype.setItem;
-  if (!Storage.prototype.__movieInsightPatchedV3) {
-    Object.defineProperty(Storage.prototype, '__movieInsightPatchedV3', { value:true, configurable:true });
-    Storage.prototype.setItem = function(key, value) {
-      const result = originalSetItem.call(this, key, value);
-      if (this === localStorage && key === STORAGE_KEY) queueRender();
-      return result;
-    };
-  }
-
-  window.addEventListener('storage', event => {
-    if (event.key === STORAGE_KEY) queueRender();
-  });
-
-  function boot() {
-    injectStyle();
-    render();
-  }
-
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, { once:true });
-  else boot();
+  injectStyle();
+  window.CineverseMonthInsight = Object.freeze({ render });
 })();

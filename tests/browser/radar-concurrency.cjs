@@ -15,12 +15,18 @@ async function main() {
   browser = await launchBrowser();
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 }, timezoneId: 'Asia/Shanghai', serviceWorkers: 'block' });
   const page = await context.newPage();
-  let pending = 0;
+  await page.addInitScript(()=>{
+    window.supabase = {createClient:()=>({auth:{getSession:async()=>({data:{session:null}}),onAuthStateChange(){} }})};
+  });
+  await page.route('**/*',r=>r.request().url().startsWith(server.base + '/') ? r.continue()
+    : r.fulfill({status:200,contentType:'application/json',body:'[]'}));
+  let pending = 0, fail = false;
   let release;
   releaseRequests = new Promise(resolve => { release = resolve; });
   await page.route('**/functions/v1/tmdb-proxy', async route => {
     pending += 1;
     await releaseRequests;
+    if (fail) return route.fulfill({ status:503, contentType:'application/json', body:'{}' });
     const results = Array.from({ length: 25 }, (_, i) => ({ id: 81000 + i, title: `异步候选 ${i + 1}`, release_date: '2026-09-10', vote_average: 8.2, vote_count: 2000, genre_ids: [] }));
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results, genres: [] }) });
   });
@@ -33,6 +39,7 @@ async function main() {
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(500);
 
+  if (!await page.evaluate(()=>window.MovieCloudAccount?.getContext().userId === '')) throw new Error('expected a guest account');
   await page.locator('#radarAutoUpdateBtn').click();
   for (let i = 0; i < 30 && pending === 0; i += 1) await wait(50);
   if (pending === 0) throw new Error('radar generation did not issue a pending TMDb request');
@@ -40,6 +47,11 @@ async function main() {
   await page.evaluate(() => {
     window.CineverseStateGateway.update(state => {
       state.settings.themePreset = 'forest';
+      state.movies.push(window.CineverseState.normalizeMovie({
+        id:'watched-during-radar', info:{title:'刚看过的电影',tmdbId:81000},
+        personal:{status:'watched'}, watchHistory:[{date:'2026-09-10'}]
+      }));
+      state.home.radar.push({id:'ignored-during-radar',title:'已忽略',tmdbId:81001,ignored:true});
       state.movies.push({
         id: 'edited-during-radar', mediaType: 'movie',
         info: { title: '请求期间新增影片', originalTitle: '', year: 2026, releaseDate: '2026-09-09', firstAirDate: '', lastAirDate: '', numberOfSeasons: null, numberOfEpisodes: null, tvStatus: '', directors: [], countries: [], runtime: 100, genres: ['剧情'], posterUrl: '', overview: '', tmdbId: null, tmdbVoteAverage: null, doubanId: null },
@@ -49,12 +61,37 @@ async function main() {
     }, { source: 'test', reason: 'edit-during-radar' });
   });
   release();
-  await page.waitForTimeout(1200);
+  const waitForIdle = () => page.waitForFunction(()=>!document.getElementById('radarAutoUpdateBtn').disabled);
+  await waitForIdle();
   const result = await page.evaluate(() => JSON.parse(localStorage.getItem('movie-collection-v2')));
   if (result.settings.themePreset !== 'forest') throw new Error('theme changed during generation was overwritten');
   if (!result.movies.some(movie => movie.id === 'edited-during-radar')) throw new Error('movie added during generation was overwritten');
-  if (!Array.isArray(result.home?.radar) || result.home.radar.length === 0) throw new Error('radar batch was not committed');
-  console.log('Radar concurrency regression passed: latest movie/settings survived async generation.');
+  if (!result.home?.radar?.some(r=>r.generated && r.tmdbId >= 81000)) throw new Error('new guest radar batch was not committed');
+  if ((await page.locator('#radarPageGrid').innerText()).includes('匹配度')) throw new Error('unexpected match percentage');
+  if (result.home.radar.some(r=>r.generated && [81000,81001].includes(r.tmdbId))) throw new Error('watched/ignored movies reappeared');
+  const previous=JSON.stringify(result.home.radar);
+  fail=true;
+  await page.click('#radarAutoUpdateBtn');
+  await waitForIdle();
+  const read = () => page.evaluate(()=>JSON.parse(localStorage.getItem('movie-collection-v2')));
+  if (JSON.stringify((await read()).home.radar)!==previous) throw new Error('failed refresh cleared previous radar');
+  fail=false;
+  releaseRequests = new Promise(resolve => { release = resolve; });
+  pending=0;
+  await page.click('#radarAutoUpdateBtn');
+  for (let i=0; i<30 && !pending; i++) await wait(50);
+  if (!pending) throw new Error('expected second refresh');
+  await page.evaluate(()=>{
+    const key='movie-collection-v2', data=JSON.parse(localStorage.getItem(key));
+    data.movies[0].personal.shortReview='另一标签页刚写的短评';
+    localStorage.setItem(key,JSON.stringify(data));
+  });
+  release();
+  await waitForIdle();
+  const latest=await read();
+  if (latest.movies[0].personal.shortReview!=='另一标签页刚写的短评' ||
+      JSON.stringify(latest.home.radar)!==previous) throw new Error('radar overwrote data in another tab');
+  console.log('Radar generation kept guest edits, watched/ignored movies, prior results on failure and other-tab changes.');
 }
 
 main().catch(error => { console.error(error.stack || error); process.exitCode = 1; })

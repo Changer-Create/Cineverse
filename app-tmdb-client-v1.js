@@ -35,7 +35,9 @@
         request(`/${type}/${tmdbId}`, { language }),
         request(type === 'tv' ? `/tv/${tmdbId}/aggregate_credits` : `/movie/${tmdbId}/credits`, { language })
       ]);
-      return { detail, credits, mediaType:type };
+      if (!detail || detail.id !== Number(tmdbId) || (credits?.id != null && credits.id !== detail.id))
+        throw new Error('返回的作品编号不一致，已保留原资料');
+      return { detail, credits:credits || {}, mediaType:type };
     }
 
     return Object.freeze({ request, search, bundle });

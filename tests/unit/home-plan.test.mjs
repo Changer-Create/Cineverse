@@ -12,9 +12,9 @@ test('home preview prioritizes upcoming dates and keeps the complete schedule av
   const original=structuredClone(entries);
   const read=expanded=>visibleEntries(entries,'2026-09-09',expanded);
   const days=expanded=>Array.from(read(expanded).rows,x=>x.plan.plannedDate.slice(8));
-  assert.equal(read(false).total,8);
+  assert.equal(read(false).total,9);
   assert.deepEqual(days(false),['09','11','15','18','19']);
-  assert.deepEqual(days(true),['01','02','09','10','11','15','18','19']);
+  assert.deepEqual(days(true),['01','02','09','10','11','12','15','18','19']);
   assert.deepEqual(entries,original);
   assert.equal(visibleEntries([], '2026-09-09',false).total,0);
 });

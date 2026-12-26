@@ -4,7 +4,7 @@
   if(!CC)return;
 
   const removedKeys=new Set([
-    'match.pause','nav.watched',
+    'match.pause','nav.watched','stats.sub',
     'stats.tab.overview','stats.tab.history','stats.history.title','stats.history.rewatch'
   ]);
 
@@ -33,18 +33,6 @@
     }
 
     ensureSchema({key:'stats.title',group:'观影分析',label:'观影分析页标题',selector:'#statsView .stats-title-row h2',prop:'ownText',defaultValue:'观影分析'});
-    ensureSchema({key:'stats.sub',group:'观影分析',label:'观影分析页副文案',selector:'#statsView .stats-title-row p',prop:'text',defaultValue:'把你的观影记录连成星图，看见节奏、偏爱与重逢。'});
   }
 
-  try{
-    const state=CC.load();
-    let changed=false;
-    for(const key of removedKeys){
-      if(state?.values&&Object.prototype.hasOwnProperty.call(state.values,key)){
-        delete state.values[key];
-        changed=true;
-      }
-    }
-    if(changed)CC.save(state);
-  }catch{}
 })();

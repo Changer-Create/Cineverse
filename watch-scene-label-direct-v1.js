@@ -15,7 +15,7 @@
   function boot() {
     applyWatchSceneCopy();
     document.addEventListener('click', event => {
-      if (event.target.closest?.('#detailAddWatchBtn,#detailAddWatchBtn2,[data-edit-watch]')) {
+      if (event.target.closest?.('#detailAddWatchBtn,[data-edit-watch]')) {
         requestAnimationFrame(applyWatchSceneCopy);
       }
     }, true);

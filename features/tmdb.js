@@ -76,7 +76,6 @@ CineverseFeatures.tmdb = function createTmdb({ getState }, { unselect, queue }) 
       hint = seasonInfoFromMovie(anchor),
       baseKey = cleanTmdbTitle(
         d.original_name ||
-          '' ||
           hint?.originalBase ||
           hint?.titleBase ||
           anchor.info.originalTitle ||
@@ -85,7 +84,7 @@ CineverseFeatures.tmdb = function createTmdb({ getState }, { unselect, queue }) 
     const candidates = (getState().movies || [])
       .filter(m => m.id !== anchor.id)
       .filter(m => {
-        if (m.mediaType === 'tv' && Number(m.info?.tmdbId) === Number(d.id)) return true;
+        if (m.info?.tmdbId) return m.mediaType === 'tv' && Number(m.info.tmdbId) === Number(d.id);
         const sx = seasonInfoFromMovie(m);
         if (!sx) return false;
         const k1 = cleanTmdbTitle(sx.originalBase || sx.titleBase),
@@ -103,6 +102,9 @@ CineverseFeatures.tmdb = function createTmdb({ getState }, { unselect, queue }) 
     anchor.external.doubanSeasons = Array.isArray(anchor.external.doubanSeasons)
       ? anchor.external.doubanSeasons
       : [];
+    // Keep progress even when the search starts on another season.
+    const inProgress = group.find(m => m.personal?.progress && ['watching','paused','dropped'].includes(m.personal.status));
+    const progressStatus = inProgress?.personal.status;
     const srcRecords = [];
     for (const m of group) {
       const sx = seasonInfoFromMovie(m);
@@ -114,6 +116,7 @@ CineverseFeatures.tmdb = function createTmdb({ getState }, { unselect, queue }) 
       if (m.id !== anchor.id) mergeUniqueHistories(anchor, m, sx?.season);
       anchor.personal.tags = uniq([...(anchor.personal.tags || []), ...(m.personal?.tags || [])]);
       anchor.personal.favorite = Boolean(anchor.personal.favorite || m.personal?.favorite);
+      anchor.personal.want = Domain.wantsMovie(anchor) || Domain.wantsMovie(m);
       anchor.plans = uniqBy([...(anchor.plans || []), ...(m.plans || [])], x =>
         [x.month, x.status, x.plannedDate || ''].join('|')
       );
@@ -132,7 +135,9 @@ CineverseFeatures.tmdb = function createTmdb({ getState }, { unselect, queue }) 
         .map(x => Number(x.rating))
         .filter(x => Number.isFinite(x) && x > 0),
       distinct = [...new Set(importedRatings)];
-    if (distinct.length === 1) anchor.personal.rating = distinct[0];
+    const latest = Domain.latestSession({...anchor,mediaType:'tv'});
+    if (latest) anchor.personal.rating = Domain.personalScore(latest.rating);
+    else if (distinct.length === 1) anchor.personal.rating = distinct[0];
     else if (distinct.length > 1) anchor.personal.rating = null;
     const watchedSeasons = anchor.external.doubanSeasons
       .filter(x => x.status === 'watched' && Number(x.season) > 0)
@@ -143,13 +148,24 @@ CineverseFeatures.tmdb = function createTmdb({ getState }, { unselect, queue }) 
         uniqueCount = new Set(watchedSeasons).size;
       anchor.personal.status = total && max >= total && uniqueCount >= total ? 'watched' : 'watching';
     } else if (anchor.external.doubanSeasons.some(x => x.status === 'want')) anchor.personal.status = 'want';
+    if (inProgress) {
+      anchor.personal.progress = structuredClone(inProgress.personal.progress);
+      anchor.personal.status = progressStatus;
+    }
     anchor.mediaType = 'tv';
     anchor.info.title = d.name || hint?.titleBase || anchor.info.title;
     anchor.info.originalTitle = d.original_name || hint?.originalBase || anchor.info.originalTitle;
     anchor.info.tmdbId = d.id || anchor.info.tmdbId;
     anchor.updatedAt = new Date().toISOString();
     const removeIds = new Set(candidates.map(x => x.id));
-    getState().movies = getState().movies.filter(m => !removeIds.has(m.id));
+    const state = getState();
+    if (Array.isArray(state.home?.featured)) state.home.featured = uniq(state.home.featured.map(id=>removeIds.has(id) ? anchor.id : id));
+    for (const row of state.home?.radar || []) if (removeIds.has(row.localId)) row.localId = anchor.id;
+    if (state.tmdbMatchCenter?.resumeIds) {
+      state.tmdbMatchCenter.resumeIds = state.tmdbMatchCenter.resumeIds.filter(id=>!removeIds.has(id));
+      state.tmdbMatchCenter.paused = state.tmdbMatchCenter.resumeIds.length > 0;
+    }
+    state.movies = state.movies.filter(m => !removeIds.has(m.id));
     for (const id of removeIds) {
       unselect(id);
       removeMatchRow(id);

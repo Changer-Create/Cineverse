@@ -199,7 +199,6 @@
   #detailView .detail-section-head {display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;padding:10px 12px}
   #detailView .detail-section-head h3 {order:-1;letter-spacing:normal}
   #detailView .detail-section-head h3::before,#detailView .detail-section-head h3::after {display:none}
-  #detailView #detailAddWatchBtn2 {white-space:nowrap;height:auto;min-height:44px;padding:6px 9px}
   #detailView .watch-side .watch-stat {padding:9px 6px}
   #detailView .detail-poster {height:auto;width:min(40vw,166px);aspect-ratio:2/3}
   #detailView .detail-poster img {height:100%;object-fit:contain}
@@ -266,8 +265,6 @@ html.cineverse-app #statsView #statsSummary {display:grid;grid-template-columns:
   #statsSummary:not(.long-values) .stats-summary-card:has(#statsTotalHours) {grid-column:auto}
 }
 @media(min-width:1750px){
-  html.cineverse-app #statsView .stats-layout {grid-template-columns:minmax(0,1.85fr) minmax(410px,1fr)}
-  html.cineverse-app #statsView .stats-side {grid-template-columns:minmax(0,1fr)}
   html.cineverse-app #statsView .stats-month-chart {height:clamp(340px,36vh,520px)}
 }
 @media(max-width:680px){

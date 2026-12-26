@@ -1,8 +1,9 @@
 // Yearly analysis, rankings and summary export.
 'use strict';
-CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR, watchEntries }) {
+CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR, watchEntries }, { openQuickWatchPicker }) {
   const { esc, escAttr } = window.CineverseCoreUtils;
-  const { uniq, isSeasonSourceWatch } = window.CineverseDomain;
+  const { uniq } = window.CineverseDomain;
+  const { analyze, dated } = window.CineverseStats;
   const els = elements(
     'statsYear',
     'statsFilmCount',
@@ -44,13 +45,6 @@ CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR
       ? watchEntries()
       : watchEntries().filter(x => String(x.watch.date || '').startsWith(String(scope)));
   }
-  function statsMoviesForRows(rows) {
-    const map = new Map();
-    rows.forEach(x => {
-      if (!map.has(x.movie.id)) map.set(x.movie.id, x.movie);
-    });
-    return [...map.values()];
-  }
   function statsYears() {
     const ys = uniq(
       watchEntries()
@@ -62,71 +56,56 @@ CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR
     if (!ys.includes(NOW_YEAR)) ys.unshift(NOW_YEAR);
     return ys;
   }
-  function countValues(movies, getter) {
-    const map = new Map();
-    movies.forEach(m => {
-      uniq(getter(m) || []).forEach(v => {
-        if (v) map.set(v, (map.get(v) || 0) + 1);
-      });
-    });
-    return [...map.entries()]
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => b.count - a.count || String(a.name).localeCompare(String(b.name), 'zh-Hans-CN'));
-  }
   function renderRankList(el, rows) {
-    if (!rows.length) {
-      el.innerHTML = '<div class="stats-empty">暂无数据</div>';
-      return;
-    }
+    el.parentElement.hidden = !rows.length;
+    if (!rows.length) { el.replaceChildren(); return; }
     const max = Math.max(1, ...rows.map(x => x.count));
     el.innerHTML = rows
       .slice(0, 5)
       .map(
         x =>
-          `<div class="rank-row"><span title="${escAttr(x.name)}">${esc(x.name)}</span><div class="rank-track"><i style="width:${Math.round((x.count / max) * 100)}%"></i></div><b>${x.count}</b></div>`
+          `<div class="rank-row"><span title="${escAttr(x.name)}">${esc(x.name)}</span><div class="rank-track"><i style="width:${Math.round((x.count / max) * 100)}%"></i></div><b>${x.count} 部</b></div>`
       )
       .join('');
   }
-  function statsSummaryText(scope, rows, movies) {
-    const all = scope === 'all',
-      period = all ? '全部历史' : `${scope} 年`,
-      sessions = rows.filter(x => !isSeasonSourceWatch(x.movie, x.watch)),
-      seasonMarks = rows.filter(x => isSeasonSourceWatch(x.movie, x.watch)),
-      ratings = sessions
-        .map(x => x.watch.rating)
-        .filter(x => x != null)
-        .map(Number),
-      avg = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
-      movieRows = sessions.filter(x => x.movie.mediaType !== 'tv'),
-      duration = movieRows.filter(x => Number(x.movie.info.runtime) > 0),
-      minutes = duration.reduce((n, x) => n + Number(x.movie.info.runtime), 0),
-      dirs = countValues(movies, m => m.info.directors || []),
-      tags = countValues(movies, m => m.personal?.tags || []),
-      nine = new Set(
-        sessions.filter(x => x.watch.rating != null && Number(x.watch.rating) >= 9).map(x => x.movie.id)
-      ).size,
-      movieCount = movies.filter(m => m.mediaType !== 'tv').length,
-      tvCount = movies.filter(m => m.mediaType === 'tv').length;
-    let rhythm = '';
-    if (all) {
-      const byYear = new Map();
-      sessions.forEach(x => {
-        const y = String(x.watch.date || '').slice(0, 4);
-        if (/^\d{4}$/.test(y)) byYear.set(y, (byYear.get(y) || 0) + 1);
-      });
-      const top = [...byYear.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (top) rhythm = `${top[0]} 年是历史观看记录最密集的一年，共 ${top[1]} 次。`;
-    } else {
-      const monthCounts = Array(12).fill(0);
-      sessions.forEach(x => {
-        const m = Number(String(x.watch.date || '').slice(5, 7));
-        if (m >= 1 && m <= 12) monthCounts[m - 1]++;
-      });
-      const peak = Math.max(...monthCounts, 0),
-        peakMonth = peak ? monthCounts.indexOf(peak) + 1 : null;
-      if (peakMonth) rhythm = `${peakMonth} 月是这一年实际观看最密集的月份，共 ${peak} 次。`;
-    }
-    return `${period}，你记录了 ${movies.length} 部不同影视作品（电影 ${movieCount} 部，剧集 ${tvCount} 部），共留下 ${sessions.length} 次观看${seasonMarks.length ? `，另有 ${seasonMarks.length} 条豆瓣剧集分季标记` : ''}。电影累计时长约 ${minutes >= 60 ? (minutes / 60).toFixed(1) + ' 小时' : minutes + ' 分钟'}${duration.length < movieRows.length ? `（另有 ${movieRows.length - duration.length} 条电影观看缺少片长）` : ''}${avg != null ? `，平均评分 ${avg.toFixed(1)}` : ''}。${nine ? `其中有 ${nine} 部作品在实际观看记录中获得 9 分以上评价。` : ''}${rhythm}${dirs[0] ? `最常出现的主创/导演是 ${dirs[0].name}。` : ''}${tags[0] ? `最常出现的个人标签是「${tags[0].name}」。` : ''}`;
+  function statsSummaryText(scope, a) {
+    const movieCount = a.movies.filter(m=>m.mediaType === 'movie').length;
+    const tvCount = a.movies.filter(m=>m.mediaType === 'tv').length;
+    const unknown = a.movies.length-movieCount-tvCount;
+    const period = scope === 'all' ? '全部记录中' : `${scope} 年`;
+    const lines = [
+      `${period}，你记录了 ${a.movies.length} 部作品（电影 ${movieCount} 部，剧集 ${tvCount} 部${unknown ? `，待识别 ${unknown} 部` : ''}）。`,
+      a.sessions.length && `共观看 ${a.sessions.length} 次${a.rewatch ? `，其中 ${a.rewatch} 次是本时段内的重看` : ''}。`,
+      a.seasonMarks && `另有 ${a.seasonMarks} 条分季标记，不计入观看次数和评分。`,
+      a.counted && `有片长的电影累计观看 ${a.minutes >= 60 ? (a.minutes/60).toFixed(1)+' 小时' : a.minutes+' 分钟'}。`,
+      a.ratings.length && `${a.ratings.length} 次评分的平均分为 ${a.average.toFixed(1)} 分。`,
+      a.nine && `其中 ${a.nine} 部作品至少一次获得 9 分及以上。`,
+      a.directors.length && `你看过 ${a.directors[0].name} 的 ${a.directors[0].count} 部作品。`,
+      a.repeat && `《${a.repeat.movie.info.title}》共看了 ${a.repeat.count} 次。`
+    ];
+    return lines.filter(Boolean).join('');
+  }
+  function renderInsights(a) {
+    const { high, repeat, change, gap, genres, bestGenre } = a;
+    const cards = [];
+    const add = (title, value, note, movie) => {
+      const link = movie ? ` role="link" tabindex="0" data-open-detail="${escAttr(movie.id)}"` : '';
+      cards.push(`<div class="stats-insight"${link}><span>${esc(title)}</span><b>${esc(value)}</b><small>${esc(note)}</small></div>`);
+    };
+    if (genres[0]) add('看得最多的类型',genres[0].name,`${genres[0].count} 部不同作品`);
+    if (bestGenre) add('平均分最高的类型', bestGenre.name, `${bestGenre.count} 部有评分作品 · 平均 ${bestGenre.score.toFixed(1)} 分`);
+    if (high) add('单次最高分',high.movie.info.title,`${high.score.toFixed(1)} 分${high.date ? ' · '+high.date : ''}`,high.movie);
+    if (repeat) add('重看最多',repeat.movie.info.title,`共看 ${repeat.count} 次 · 重看 ${repeat.count-1} 次`,repeat.movie);
+    if (change) add('重看评分变化最大',change.movie.info.title,
+      `${change.first.score.toFixed(1)} → ${change.last.score.toFixed(1)} 分 · ${change.first.date} 至 ${change.last.date}`,change.movie);
+    if (gap) add('评分分歧最大',gap.movie.info.title,
+      `个人平均 ${gap.score.toFixed(1)} · TMDb ${gap.publicValue.toFixed(1)}（已取得评分 ${a.compared} 部）`,gap.movie);
+    els.statsInsights.innerHTML = cards.join('');
+    $('statsHighlights').hidden = !cards.length;
+  }
+  function cachedScore(movie) {
+    const current = window.CineversePublicScoreService?.state(movie);
+    return current?.kind === 'success' ? current.score : null;
   }
   function renderStatsPage() {
     const years = statsYears(),
@@ -140,39 +119,38 @@ CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR
             `<option value="${y}" ${String(statsState.year) === String(y) ? 'selected' : ''}>${y} 年</option>`
         )
         .join('');
-    const scope = String(statsState.year),
-      all = scope === 'all',
-      rows = statsRows(scope),
-      sessions = rows.filter(x => !isSeasonSourceWatch(x.movie, x.watch)),
-      seasonMarks = rows.filter(x => isSeasonSourceWatch(x.movie, x.watch)),
-      movies = statsMoviesForRows(rows),
-      ratings = sessions
-        .map(x => x.watch.rating)
-        .filter(x => x != null)
-        .map(Number),
-      durationRows = sessions.filter(x => x.movie.mediaType !== 'tv'),
-      countedDuration = durationRows.filter(x => Number(x.movie.info.runtime) > 0),
-      scopeMinutes = countedDuration.reduce((n, x) => n + Number(x.movie.info.runtime), 0),
-      missingDuration = durationRows.length - countedDuration.length,
-      avg = ratings.length ? ratings.reduce((a, b) => a + b, 0) / ratings.length : null,
-      nine = new Set(
-        sessions.filter(x => x.watch.rating != null && Number(x.watch.rating) >= 9).map(x => x.movie.id)
-      ).size;
-    const byMovie = {};
-    sessions.forEach(x => (byMovie[x.movie.id] = (byMovie[x.movie.id] || 0) + 1));
-    const rewatch = Object.values(byMovie).reduce((n, c) => n + Math.max(0, c - 1), 0);
-    els.statsFilmCount.textContent = movies.length;
-    els.statsMovieCount.textContent = movies.filter(m => m.mediaType !== 'tv').length;
-    els.statsTvCount.textContent = movies.filter(m => m.mediaType === 'tv').length;
-    els.statsSessionCount.textContent = sessions.length;
-    if (els.statsSeasonMarks) els.statsSeasonMarks.textContent = seasonMarks.length;
-    els.statsTotalHours.textContent =
-      scopeMinutes >= 60 ? `${Math.floor(scopeMinutes / 60)}h ${scopeMinutes % 60}m` : `${scopeMinutes}m`;
-    if (els.statsTotalHoursNote)
-      els.statsTotalHoursNote.textContent = `${all ? '全历史' : scope + ' 年'} · 已统计 ${countedDuration.length} 条${missingDuration ? ` · ${missingDuration} 条缺片长` : ''}`;
-    els.statsAvgRating.textContent = avg != null ? avg.toFixed(1) : '—';
-    els.statsNinePlus.textContent = nine;
-    els.statsRewatch.textContent = rewatch;
+    const scope = String(statsState.year), all = scope === 'all', rows = statsRows(scope);
+    const empty = !rows.length, hasAny = !!watchEntries().length;
+    $('statsEmpty').hidden = !empty;
+    $('statsEmptyTitle').textContent = hasAny ? `${scope} 年没有记录` : '记下第一次观看，就能回顾你的观影经历。';
+    $('statsShowAll').hidden = !hasAny;
+    els.statsYear.hidden = !hasAny;
+    $('statsSummary').hidden = $('statsMore').hidden = els.statsCopySummary.hidden = empty;
+    const layout = document.querySelector('#statsView .stats-layout');
+    layout.hidden = empty;
+    if (empty) {
+      els.statsSummaryCopy.replaceChildren();
+      els.statsMonthlyChart.replaceChildren();
+      els.statsTopFilms.replaceChildren();
+      return;
+    }
+    const a = analyze(rows, cachedScore);
+    const { movies, sessions, ratings, average:avg } = a;
+    const hasDates = sessions.some(x=>dated(x.watch.date));
+    els.statsMonthlyChart.closest('.stats-card').hidden = !hasDates;
+    els.statsRatingDonut.closest('.stats-side').hidden = !ratings.length;
+    layout.classList.toggle('single-chart', !hasDates || !ratings.length);
+    els.statsFilmCount.textContent = `${movies.length} 部`;
+    els.statsMovieCount.textContent = `${movies.filter(m => m.mediaType === 'movie').length} 部`;
+    els.statsTvCount.textContent = `${movies.filter(m => m.mediaType === 'tv').length} 部`;
+    els.statsSessionCount.textContent = `${sessions.length} 次`;
+    els.statsSeasonMarks.textContent = `${a.seasonMarks} 条`;
+    els.statsTotalHours.textContent = a.counted ? [a.minutes >= 60 && Math.floor(a.minutes/60)+' 小时', a.minutes%60 && a.minutes%60+' 分钟'].filter(Boolean).join(' ') : '—';
+    els.statsTotalHoursNote.textContent = a.counted || a.missing
+      ? `已统计 ${a.counted} 次${a.missing ? ` · ${a.missing} 次缺片长` : ''}` : '';
+    els.statsAvgRating.textContent = avg != null ? `${avg.toFixed(1)} 分` : '—';
+    els.statsNinePlus.textContent = `${a.nine} 部`;
+    els.statsRewatch.textContent = `${a.rewatch} 次`;
     if (all) {
       const yCounts = new Map();
       sessions.forEach(x => {
@@ -226,11 +204,11 @@ CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR
     els.statsRatingDonut.style.setProperty('--p8', p8);
     els.statsRatingDonut.style.setProperty('--p7', p7);
     els.statsDonutAvg.textContent = avg != null ? avg.toFixed(1) : '—';
-    els.statsRatedCount.textContent = `${ratings.length} 条实际观看评分`;
+    els.statsRatedCount.textContent = `${ratings.length} 次评分`;
     els.statsRatingLegend.innerHTML = bins
       .map(
         (b, i) =>
-          `<div class="donut-legend-row"><i class="donut-dot" style="background:${b.color}"></i><span>${b.label}</span><b>${counts[i]}</b></div>`
+          `<div class="donut-legend-row"><i class="donut-dot" style="background:${b.color}"></i><span>${b.label}</span><b>${counts[i]} 次</b></div>`
       )
       .join('');
     $('statsSummary').classList.toggle(
@@ -239,85 +217,47 @@ CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR
         b => b.textContent.length > (b.id === 'statsTotalHours' ? 9 : 5)
       )
     );
-    const dirs = countValues(movies, m => m.info.directors || []),
-      topRated = sessions
-        .filter(x => x.watch.rating != null)
-        .slice()
-        .sort(
-          (a, b) =>
-            Number(b.watch.rating) - Number(a.watch.rating) ||
-            String(b.watch.date || '').localeCompare(String(a.watch.date || ''))
-        )[0];
-    let peakLabel = '—',
-      peakSmall = '暂无观看记录';
-    if (all) {
-      const byYear = new Map();
-      sessions.forEach(x => {
-        const y = String(x.watch.date || '').slice(0, 4);
-        if (/^\d{4}$/.test(y)) byYear.set(y, (byYear.get(y) || 0) + 1);
-      });
-      const peak = [...byYear.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (peak) {
-        peakLabel = peak[0] + ' 年';
-        peakSmall = peak[1] + ' 次观看';
-      }
-    } else {
-      const curr = Array(12).fill(0);
-      sessions.forEach(x => {
-        const m = Number(String(x.watch.date || '').slice(5, 7));
-        if (m >= 1 && m <= 12) curr[m - 1]++;
-      });
-      const n = Math.max(...curr, 0),
-        pm = n ? curr.indexOf(n) + 1 : null;
-      if (pm) {
-        peakLabel = pm + ' 月';
-        peakSmall = n + ' 次观看';
-      }
-    }
-    els.statsInsights.innerHTML = `<div class="stats-insight"><span>${all ? '最密集年份' : '最密集月份'}</span><b>${peakLabel}</b><small>${peakSmall}</small></div><div class="stats-insight"><span>最高评分</span><b>${topRated ? esc(topRated.movie.info.title) : '—'}</b><small>${topRated ? '★ ' + Number(topRated.watch.rating).toFixed(1) : '暂无评分'}</small></div><div class="stats-insight"><span>最常见主创</span><b>${dirs[0] ? esc(dirs[0].name) : '—'}</b><small>${dirs[0] ? dirs[0].count + ' 部作品' : '暂无数据'}</small></div>`;
-    els.statsInsightsTitle.textContent = all ? '历史观看的三个坐标' : '这一年的三个坐标';
-    els.statsPreferenceNote.textContent = all
-      ? '按全部历史看过的不同影视作品统计'
-      : '按本年度看过的不同影视作品统计';
+    renderInsights(a);
+    els.statsPreferenceNote.textContent = '按不同作品计数，含分季标记';
     els.statsTopTitle.textContent = all ? '历史高分影视' : '年度高分影视';
-    els.statsTopNote.textContent = all ? '按全部实际观看评分' : '按当年实际观看评分';
+    els.statsTopNote.textContent = '同一作品按所选时段的平均分排名';
     els.statsSummaryTitle.textContent = all ? '历史影视摘要' : '年度影视摘要';
-    renderRankList(els.statsDirectors, dirs);
-    renderRankList(
-      els.statsCountries,
-      countValues(movies, m => m.info.countries || [])
-    );
-    renderRankList(
-      els.statsGenres,
-      countValues(movies, m => m.info.genres || [])
-    );
-    renderRankList(
-      els.statsTags,
-      countValues(movies, m => m.personal?.tags || [])
-    );
-    const filmScores = new Map();
-    sessions.forEach(x => {
-      if (x.watch.rating != null) {
-        if (!filmScores.has(x.movie.id)) filmScores.set(x.movie.id, { movie: x.movie, ratings: [] });
-        filmScores.get(x.movie.id).ratings.push(Number(x.watch.rating));
-      }
-    });
-    const top = [...filmScores.values()]
-      .map(x => ({ ...x, score: x.ratings.reduce((a, b) => a + b, 0) / x.ratings.length }))
-      .sort((a, b) => b.score - a.score || b.ratings.length - a.ratings.length)
-      .slice(0, 5);
+    renderRankList(els.statsDirectors, a.directors);
+    renderRankList(els.statsCountries, a.countries);
+    renderRankList(els.statsGenres, a.genres);
+    renderRankList(els.statsTags, a.tags);
+    $('statsRanks').hidden = ![a.directors,a.countries,a.genres,a.tags].some(rows=>rows.length);
+    const top = a.top.slice(0, 5);
+    els.statsTopFilms.closest('.stats-card').hidden = !top.length;
+    els.statsSummaryCopy.closest('.stats-card').classList.toggle('full', !top.length);
     els.statsTopFilms.innerHTML = top.length
       ? top
           .map(
             (x, i) =>
-              `<div class="stats-film-row" data-open-detail="${escAttr(x.movie.id)}"><div class="rank">${i + 1}</div><div><b>${esc(x.movie.info.title)}</b><span>${x.movie.info.year || '年份未知'} · ${esc((x.movie.info.directors || [])[0] || (x.movie.mediaType === 'tv' ? '主创未知' : '导演未知'))}${x.ratings.length > 1 ? ' · ' + x.ratings.length + '次观看' : ''}</span></div><strong>★ ${x.score.toFixed(1)}</strong></div>`
+              `<div class="stats-film-row" role="link" tabindex="0" data-open-detail="${escAttr(x.movie.id)}"><div class="rank">${i + 1}</div><div><b>${esc(x.movie.info.title)}</b><span>${x.movie.info.year || '年份未知'} · ${esc((x.movie.info.directors || [])[0] || (x.movie.mediaType === 'tv' ? '主创未知' : '导演未知'))}${x.ratings.length > 1 ? ' · ' + x.ratings.length + ' 次评分' : ''}</span></div><strong>平均 ${x.score.toFixed(1)} 分</strong></div>`
           )
           .join('')
       : `<div class="stats-empty">${all ? '历史记录中' : '这一年'}还没有实际观看评分记录</div>`;
-    els.statsSummaryCopy.innerHTML = `<b>${all ? '全部历史' : scope + ' 年'} · 你的影视星图</b><br>${esc(statsSummaryText(scope, rows, movies))}`;
+    els.statsSummaryCopy.innerHTML = `<b>${all ? '全部历史' : scope + ' 年'} · 你的影视星图</b><br>${esc(statsSummaryText(scope, a))}`;
   }
 
   function bind() {
+    // Only refresh this comparison for a visible report. Never fetch a whole library here.
+    let scoreTimer;
+    window.addEventListener('cineverse:score-updated', () => {
+      if ($('statsView').classList.contains('hidden')) return;
+      clearTimeout(scoreTimer);
+      scoreTimer = setTimeout(() => {
+        if ($('statsView').classList.contains('hidden')) return;
+        const rows = statsRows(String(statsState.year));
+        if (rows.length) renderInsights(analyze(rows, cachedScore));
+      },180);
+    });
+    $('statsRecord').addEventListener('click', openQuickWatchPicker);
+    $('statsShowAll').addEventListener('click', () => {
+      statsState.year = 'all';
+      renderStatsPage();
+    });
     $('statsMore').addEventListener('click', event => {
       const open = $('statsSummary').classList.toggle('expanded');
       event.currentTarget.setAttribute('aria-expanded', String(open));
@@ -330,7 +270,7 @@ CineverseFeatures.stats = function createStats({ toastMsg, $, elements, NOW_YEAR
     els.statsCopySummary.addEventListener('click', async () => {
       const scope = String(statsState.year),
         rows = statsRows(scope),
-        text = statsSummaryText(scope, rows, statsMoviesForRows(rows));
+        text = statsSummaryText(scope, analyze(rows));
       try {
         await navigator.clipboard.writeText(text);
         toastMsg('统计摘要已复制');

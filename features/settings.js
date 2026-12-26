@@ -46,7 +46,6 @@ CineverseFeatures.settings = function createSettings(
     'imageCropClose',
     'imageCropCancel',
     'imageCropApply',
-    'settingsSaveAppearance',
     'settingsResetAppearance',
     'settingsWallpaperFile',
     'settingsWallpaperClear',
@@ -275,13 +274,14 @@ CineverseFeatures.settings = function createSettings(
     }
     document.title = '光影宇宙';
   }
+  let profileDraft = false;
   function updateProfileSettingsUI() {
     const st = normalizeSettings(getState().settings),
       name = String(st.profileName || '电影爱好者'),
       role = String(st.profileRole ?? ''),
       avatar = String(st.profileAvatarDataUrl || '');
-    if (els.settingsProfileName) els.settingsProfileName.value = name;
-    if (els.settingsProfileRole) els.settingsProfileRole.value = role;
+    if (!profileDraft && els.settingsProfileName) els.settingsProfileName.value = name;
+    if (!profileDraft && els.settingsProfileRole) els.settingsProfileRole.value = role;
     if (els.settingsProfilePreviewName) els.settingsProfilePreviewName.textContent = name || '电影爱好者';
     if (els.settingsProfilePreviewRole) {
       els.settingsProfilePreviewRole.textContent = role;
@@ -382,6 +382,7 @@ CineverseFeatures.settings = function createSettings(
     els.imageCropDialog.close();
   }
   function saveProfileFromControls() {
+    profileDraft = false;
     getState().settings = normalizeSettings({
       ...getState().settings,
       profileName: String(els.settingsProfileName?.value || '').trim() || '电影爱好者',
@@ -392,6 +393,14 @@ CineverseFeatures.settings = function createSettings(
     updateProfileSettingsUI();
     toastMsg('个人资料已保存 ✦');
   }
+  function syncImportSettings(st = getState().settings) {
+    els.settingsDoubanMode.value = st.doubanMode || 'auto';
+    els.settingsDoubanAutoTmdb.classList.toggle('on', st.doubanAutoTmdb !== false);
+    els.settingsDoubanSyncWatchDate.classList.toggle('on', st.doubanSyncWatchDate !== false);
+    els.settingsDoubanLast.textContent = st.doubanLastImport
+      ? `上次导入 ${String(st.doubanLastImport).slice(0, 16).replace('T', ' ')} · ${st.doubanLastCount || 0} 条`
+      : '尚未导入';
+  }
   function renderSettings() {
     updateLegacySeedStatus();
     getState().settings = normalizeSettings(getState().settings);
@@ -401,12 +410,8 @@ CineverseFeatures.settings = function createSettings(
       .querySelectorAll('[data-theme-preset]')
       .forEach(b => b.classList.toggle('active', b.dataset.themePreset === st.themePreset));
     els.settingsTmdbLanguage.value = st.tmdbLanguage || 'zh-CN';
-    els.settingsDoubanMode.value = st.doubanMode || 'auto';
-    els.settingsDoubanAutoTmdb.classList.toggle('on', st.doubanAutoTmdb !== false);
-    els.settingsDoubanSyncWatchDate.classList.toggle('on', st.doubanSyncWatchDate !== false);
-    els.settingsDoubanLast.textContent = st.doubanLastImport
-      ? `上次导入 ${String(st.doubanLastImport).slice(0, 16).replace('T', ' ')} · ${st.doubanLastCount || 0} 条`
-      : '尚未导入';
+    syncImportSettings(st);
+    /* Wallpaper and profile settings are independent from import defaults. */
     if (st.wallpaperDataUrl) {
       els.settingsWallpaperPreview.classList.add('has-image');
       els.settingsWallpaperPreview.style.backgroundImage = `url(${JSON.stringify(st.wallpaperDataUrl).slice(1, -1)})`;
@@ -439,13 +444,6 @@ CineverseFeatures.settings = function createSettings(
       .at(-1);
     if (els.settingsLastUpdated)
       els.settingsLastUpdated.textContent = latest ? `最近更新 ${String(latest).slice(0, 10)}` : '暂无更新记录';
-  }
-  function saveAppearanceFromControls() {
-    getState().settings = normalizeSettings(getState().settings);
-    save();
-    applyAppearance();
-    renderSettings();
-    toastMsg('外观设置已保存 ✦');
   }
   async function testTmdbConnection() {
     getState().settings.tmdbLanguage = els.settingsTmdbLanguage.value || 'zh-CN';
@@ -553,6 +551,16 @@ CineverseFeatures.settings = function createSettings(
   }
 
   function bind() {
+    for (const input of [els.settingsProfileName, els.settingsProfileRole]) {
+      input?.addEventListener('input', () => { profileDraft = true; });
+    }
+    window.addEventListener('cineverse:account-change', () => { profileDraft = false; updateProfileSettingsUI(); });
+    window.addEventListener('cineverse:backup-restored', () => { profileDraft = false; updateProfileSettingsUI(); });
+    const sections = document.querySelectorAll('#settingsView [data-section]');
+    for (const button of sections) button.addEventListener('click', () => {
+      document.querySelector('#settingsView .settings-layout').dataset.activeSection = button.dataset.section;
+      for (const peer of sections) peer.setAttribute('aria-pressed', String(peer === button));
+    });
     if (els.settingsSaveProfile) els.settingsSaveProfile.addEventListener('click', saveProfileFromControls);
     if (els.settingsProfileAvatarFile)
       els.settingsProfileAvatarFile.addEventListener('change', async () => {
@@ -619,7 +627,7 @@ CineverseFeatures.settings = function createSettings(
         applyAppearance();
       })
     );
-    els.settingsSaveAppearance.addEventListener('click', saveAppearanceFromControls);
+
     els.settingsResetAppearance.addEventListener('click', () => {
       const keep = {
         profileName: getState().settings.profileName,
@@ -689,7 +697,7 @@ CineverseFeatures.settings = function createSettings(
   }
   return Object.freeze({
     bind,
-    render: renderSettings,
+    render: renderSettings, syncImportSettings,
     updateStorage: updateSettingsStorage,
     apply() {
       applyAppearance();

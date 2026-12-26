@@ -184,7 +184,7 @@
     dialog = document.createElement('dialog');
     dialog.id = 'movieAccountDialog';
     dialog.setAttribute('aria-labelledby','movieAccountTitle');
-    dialog.innerHTML = `<div class="movie-account-head"><div><div class="movie-account-kicker">LIGHT & SHADOW ACCOUNT</div><h3 id="movieAccountTitle">光影账户</h3><p>让你的电影星图跟着账号一起走。</p></div><button class="movie-account-close" type="button" aria-label="关闭光影账户" data-account-close>✕</button></div><div class="movie-account-body" id="movieAccountBody"></div>`;
+    dialog.innerHTML = `<div class="movie-account-head"><div><div class="movie-account-kicker">LIGHT & SHADOW ACCOUNT</div><h3 id="movieAccountTitle">光影账户</h3><p>让你的电影星图跟着账号一起走。</p></div><button class="movie-account-close" type="button" aria-label="关闭光影账户" data-account-close>✕</button></div><div class="account-links"><button type="button" data-account-close data-view-link="settings">设置与数据</button><button type="button" id="bugFeedbackBtn" data-account-close>问题反馈</button></div><div class="movie-account-body" id="movieAccountBody"></div>`;
     document.body.appendChild(dialog);
     return dialog;
   }
@@ -227,6 +227,13 @@
   }
   function openDialog() {
     const dialog = ensureDialog();
+    const links = dialog.querySelector('.account-links');
+    if (sessionStorage.getItem('movie-collection-admin-session-v1') && !links.querySelector('a')) {
+      const admin = document.createElement('a');
+      admin.href = 'admin-console.html';
+      admin.textContent = '管理后台';
+      links.appendChild(admin);
+    }
     currentUser ? renderSignedIn() : renderSignedOut('login');
     if (!dialog.open) dialog.showModal();
   }
@@ -286,7 +293,7 @@
 
   async function performSync({silent=false,force=false,startup=false,cloudMeta=null,context=null}={}) { if(!isContextActive(context))return false; const userId=context.userId; const local=localData(); if(!hasUsableData(local))return false; const owner=localStorage.getItem(OWNER_KEY)||''; if(!force&&owner&&owner!==userId)throw new Error('本机数据属于另一个账号，已阻止自动上传'); if(force)return upsertLocal(local,{silent,context}); const baseline=readBaseline(userId),baselineFp=baseline?.fingerprint||'',lastSync=localStorage.getItem(LAST_SYNC_KEY)||'',localFp=fingerprint(local); const meta=cloudMeta||await fetchCloudMeta(userId); if(!isContextActive(context))return false; if(!meta)return upsertLocal(local,{silent:true,context}); if(baselineFp){const stamp=baseline?.updated_at||lastSync;if(sameCloudVersion(meta.updated_at,stamp)){if(localFp===baselineFp)return commitSyncedState(userId,local,meta.updated_at||stamp||new Date().toISOString(),context);clearPendingCloud(userId,context);return upsertLocal(local,{silent:true,context});}} const row=await fetchCloudRow(userId); if(!isContextActive(context))return false; const cloud=row?.data_json;if(!hasUsableData(cloud))return upsertLocal(local,{silent:true,context});const cloudFp=fingerprint(cloud);if(localFp===cloudFp)return commitSyncedState(userId,cloud,row.updated_at||new Date().toISOString(),context);const dirty=localStorage.getItem(DIRTY_KEY)==='1';if(baselineFp){if(cloudFp===baselineFp&&localFp!==baselineFp){clearPendingCloud(userId,context);return upsertLocal(local,{silent:true,context});}if(localFp===baselineFp&&cloudFp!==baselineFp){stageCloudData(currentUser,row,{conflict:false,context});return false;}stageCloudData(currentUser,row,{conflict:true,context});return false;}if(dirty&&(!lastSync||ts(row.updated_at)<=ts(lastSync)+1500)){clearPendingCloud(userId,context);return upsertLocal(local,{silent:true,context});}if(!dirty&&lastSync&&ts(row.updated_at)>ts(lastSync)+500){stageCloudData(currentUser,row,{conflict:false,context});return false;}stageCloudData(currentUser,row,{conflict:true,context});return false; }
 
-  function uploadCurrentData(options={}) { const context=options.context||{...activeContext(),revision:localRevision}; if(!isContextActive(context))return Promise.resolve(false); if(syncPromise&&syncPromiseContext?.contextVersion===context.contextVersion&&isContextActive(syncPromiseContext)){uploadRequestedContextVersion=context.contextVersion;return syncPromise;} uploadRequestedContextVersion=0;syncing=true;lastSyncError='';renderProfile();syncPromiseContext=context;const promise=performSync({...options,context}).catch(error=>{if(!isContextActive(context))return false;lastSyncError=error;localStorage.setItem(DIRTY_KEY,'1');if(!options.silent)toast('同步失败：'+friendlyError(error));return false;}).finally(()=>{if(syncPromiseContext?.contextVersion!==context.contextVersion||!isContextActive(context))return;const changed=localRevision!==context.revision||uploadRequestedContextVersion===context.contextVersion;if(changed)localStorage.setItem(DIRTY_KEY,'1');syncing=false;syncPromise=null;syncPromiseContext=null;restorePendingCloud(context.userId);renderProfile();if($('movieAccountDialog')?.open&&currentUser)renderSignedIn();if(changed&&!lastSyncError){clearTimeout(uploadTimer);const next={...activeContext(),revision:localRevision};uploadTimer=setTimeout(()=>uploadCurrentData({silent:true,context:next}),0);}});syncPromise=promise;return promise; }
+  function uploadCurrentData(options={}) { const context=options.context||{...activeContext(),revision:localRevision}; if(!isContextActive(context))return Promise.resolve(false); if(syncPromise&&syncPromiseContext?.contextVersion===context.contextVersion&&isContextActive(syncPromiseContext)){uploadRequestedContextVersion=context.contextVersion;return syncPromise;} uploadRequestedContextVersion=0;syncing=true;lastSyncError='';renderProfile();syncPromiseContext=context;const promise=performSync({...options,context}).catch(error=>{if(!isContextActive(context))return false;lastSyncError=error;localStorage.setItem(DIRTY_KEY,'1');if(!options.silent)toast('同步失败：'+friendlyError(error));return false;}).finally(()=>{if(syncPromiseContext?.contextVersion!==context.contextVersion||!isContextActive(context))return;const changed=localRevision!==context.revision||uploadRequestedContextVersion===context.contextVersion;if(changed)localStorage.setItem(DIRTY_KEY,'1');syncing=false;syncPromise=null;syncPromiseContext=null;restorePendingCloud(context.userId);renderProfile();if($('movieAccountDialog')?.open&&currentUser&&!$('logoutInfo'))renderSignedIn();if(changed&&!lastSyncError){clearTimeout(uploadTimer);const next={...activeContext(),revision:localRevision};uploadTimer=setTimeout(()=>uploadCurrentData({silent:true,context:next}),0);}});syncPromise=promise;return promise; }
 
   async function forceUploadLocal() {
     const pending = readPendingCloud();
@@ -356,17 +363,53 @@
       if (button) button.disabled = false;
     }
   }
-  async function logout() {
-    if (!client || !currentUser) return;
-    if (!readPendingCloud(currentUser.id) && localStorage.getItem(DIRTY_KEY) === '1') await uploadCurrentData({ silent:true });
-    const { error } = await client.auth.signOut();
-    if (error) return toast(`退出失败：${friendlyError(error)}`);
-    beginUserContext(null);
-    pendingApply = false;
-    pendingConflict = false;
-    renderProfile();
-    renderSignedOut('login','已退出账号。本机数据仍保留在当前浏览器。');
-    toast('已退出光影账户');
+  function confirmLogout() {
+    if (!currentUser) return;
+    $('movieAccountBody').innerHTML = `<h4>退出当前账号</h4>
+      <p>保留本机片库时，使用此浏览器的人仍能看到你的观影记录。共用设备建议清除本机副本。</p>
+      <label class="logout-choice"><input type="checkbox" id="clearOnLogout"> 同时清除此浏览器的片库、个人设置和筛选方案</label>
+      <p id="logoutInfo" role="status">只在同步完成后清除本机副本，云端记录会保留。</p>
+      <div class="movie-account-actions"><button type="button" data-account-return>取消</button>
+      <button type="button" class="danger" data-account-confirm-logout>确认退出</button></div>`;
+  }
+  async function logout(button) {
+    if (!client || !currentUser || button.disabled) return;
+    button.disabled = true;
+    const context = { ...activeContext(), revision:localRevision };
+    const clear = $('clearOnLogout')?.checked;
+    const warn = message => {
+      if ($('logoutInfo')) $('logoutInfo').textContent = message;
+      button.disabled = false;
+    };
+    try {
+      if (!readPendingCloud(currentUser.id) && (clear || localStorage.getItem(DIRTY_KEY) === '1')) {
+        await uploadCurrentData({ silent:true, context });
+      }
+      if (!isContextActive(context)) return;
+      const before = localStorage.getItem(APP_KEY);
+      if (clear && (syncing || lastSyncError || readPendingCloud(context.userId) || pendingConflict ||
+        localStorage.getItem(OWNER_KEY) !== context.userId || localStorage.getItem(DIRTY_KEY) === '1' ||
+        readBaseline(context.userId)?.fingerprint !== fingerprint(localData()))) {
+        return warn('本机仍有未同步的内容，请先解决同步问题，或选择保留本机数据退出。');
+      }
+      if (!button.isConnected || !$('movieAccountDialog')?.open) return;
+      const { error } = await client.auth.signOut();
+      if (error) return warn(`退出失败：${friendlyError(error)}`);
+      if (currentUser && !isContextActive(context)) return;
+      beginUserContext(null);
+      pendingApply = false;
+      pendingConflict = false;
+      if (clear && before === localStorage.getItem(APP_KEY) && localStorage.getItem(OWNER_KEY) === context.userId) {
+        for (const key of [APP_KEY,OWNER_KEY,LAST_SYNC_KEY,DIRTY_KEY,PENDING_KEY,BASELINE_KEY,
+          'movie-collection-state-v1','movie-library-filter-schemes-v1']) localStorage.removeItem(key);
+        history.replaceState(null, '', location.pathname + '#home');
+        location.reload();
+        return;
+      }
+      renderProfile();
+      renderSignedOut('login',clear ? '退出期间片库有变化，已保留本机数据。' : '已退出账号。本机数据仍保留在当前浏览器。');
+      toast('已退出光影账户');
+    } catch (error) { warn(`退出失败：${friendlyError(error)}`); }
   }
   function bindEvents() {
     document.addEventListener('click',event => {
@@ -378,7 +421,10 @@
       if (event.target.closest?.('[data-account-sync]')) { event.preventDefault(); uploadCurrentData({ silent:false }); return; }
       if (event.target.closest?.('[data-account-apply]')) { event.preventDefault(); applyPendingCloud(); return; }
       if (event.target.closest?.('[data-account-force-upload]')) { event.preventDefault(); forceUploadLocal(); return; }
-      if (event.target.closest?.('[data-account-logout]')) { event.preventDefault(); logout(); }
+      if (event.target.closest?.('[data-account-logout]')) { event.preventDefault(); confirmLogout(); return; }
+      if (event.target.closest?.('[data-account-return]')) { renderSignedIn(); return; }
+      const logoutButton = event.target.closest?.('[data-account-confirm-logout]');
+      if (logoutButton) { event.preventDefault(); logout(logoutButton); }
     });
     document.addEventListener('submit',event => {
       const form = event.target.closest?.('#movieAuthForm');

@@ -48,7 +48,80 @@
     };
   }
 
+  // Only a completion linked to an actual viewing can be undone by editing its date.
+  function syncCompletions(movie, newWatch, selectedPlan) {
+    const isSession = watch => watch?.date && !window.CineverseDomain?.isSeasonSourceWatch(movie, watch);
+    const sessions = (movie.watchHistory || []).filter(isSession);
+    const plans = movie.plans || [];
+    for (const plan of plans) {
+      if (!plan.completedByWatch) continue;
+      const linked = sessions.some(w => plan.completedWatchDate ? w.date === plan.completedWatchDate :
+        w.date.slice(0,7) === plan.month);
+      if (!linked) {
+        if (plan.status === 'completed') plan.status = 'planned';
+        delete plan.completedByWatch;
+        delete plan.completedWatchDate;
+      }
+    }
+    if (!isSession(newWatch)) return;
+    const month = newWatch.date.slice(0,7);
+    const candidates = plans.filter(p => p.month === month && p.status === 'planned');
+    // Old backups can contain multiple screenings of the same work this month.
+    const target = selectedPlan?.month === month ? selectedPlan :
+      candidates.find(p=>p.plannedDate === newWatch.date) || (candidates.length === 1 ? candidates[0] : null);
+    if (target && candidates.includes(target)) {
+      target.status = 'completed';
+      target.completedByWatch = true;
+      if (plans.filter(p=>p.month===month).length > 1) target.completedWatchDate = newWatch.date;
+    }
+  }
+
+  function recordWatch(movie, data, selectedPlan) {
+    const watch = { ...data, date:data.date || null };
+    const domain = window.CineverseDomain;
+    if (domain?.personalScore) watch.rating = domain.personalScore(watch.rating);
+    movie.watchHistory ||= [];
+    movie.personal ||= {};
+    movie.watchHistory.push(watch);
+    movie.personal.status = 'watched';
+    if (domain?.refreshRating) domain.refreshRating(movie);
+    else if (watch.rating != null) movie.personal.rating = watch.rating;
+    if (movie.mediaType === 'tv') delete movie.personal.progress;
+    syncCompletions(movie, watch, selectedPlan);
+    movie.updatedAt = new Date().toISOString();
+    return watch;
+  }
+
+  function reschedule(movie, plan, date) {
+    const month = date ? date.slice(0, 7) : plan.month;
+    if (movie.plans.some(item => item !== plan && item.month === month &&
+        (month !== plan.month || (date && date === item.plannedDate)))) return false;
+    if (month !== plan.month || plan.status === 'deferred') {
+      plan.status = 'planned';
+      delete plan.completedByWatch;
+      delete plan.completedWatchDate;
+      delete plan.movedTo;
+      delete plan.movedFrom;
+    }
+    plan.month = month;
+    plan.plannedDate = date || null;
+    return true;
+  }
+
+  function defer(movie, plan) {
+    const next = shiftMonth(plan.month, 1);
+    plan.status = 'deferred';
+    plan.movedTo = next;
+    delete plan.completedByWatch;
+    delete plan.completedWatchDate;
+    if (!movie.plans.some(row => row.month === next)) {
+      movie.plans.push({month:next, status:'planned', plannedDate:null, movedFrom:plan.month});
+    }
+    return next;
+  }
+
   window.CineversePlan = Object.freeze({
+    syncCompletions, recordWatch, reschedule, defer,
     parseMonth, monthLabel, shiftMonth, statusText, statusClass, normalizePlans, summarize
   });
 })();

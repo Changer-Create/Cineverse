@@ -37,7 +37,6 @@ CineverseFeatures.detail = function createDetail(
     'detailRadarBadge',
     'detailRadarDate',
     'detailPublicScore',
-    'detailMatchScore',
     'detailRadarReason',
     'detailWatchList',
     'detailWatchCount',
@@ -62,7 +61,6 @@ CineverseFeatures.detail = function createDetail(
     'quickWatchCancel',
     'detailBack',
     'detailEditBtn',
-    'detailAddWatchBtn2',
     'detailPlanClose',
     'detailPlanCancel',
     'detailPlanForm',
@@ -71,10 +69,37 @@ CineverseFeatures.detail = function createDetail(
     'watchForm'
   );
 
-  const detailState = { movieId: null, detachedMovie: null, planMonth: null };
+  const detailState = { movieId:null, plan:null, selectedPlan:null };
+  // Search/preview candidates are drafts until the user submits a watch or plan.
+  let pending = null;
+  function prepareAction(movie, action, {date, onCommit, afterCommit} = {}) {
+    if (!movie) return;
+    const isNew = !getState().movies.some(m => m.id === movie.id);
+    pending = { movie, isNew, onCommit, afterCommit, state:getState(), action };
+    if (action === 'plan') toggleDetailPlan(date || '', movie);
+    else openWatchModal(movie);
+  }
+  function resolveAction(action) {
+    if (!pending || pending.action !== action) return currentDetailMovie();
+    const { movie, isNew, state } = pending;
+    if (state !== getState() || (isNew && state.movies.some(m => m.id === movie.id ||
+      (movie.info.tmdbId && m.mediaType === movie.mediaType && Number(movie.info.tmdbId) === Number(m.info.tmdbId))))) {
+      toastMsg('片库已更新，请关闭后重新选择影片');
+      return null;
+    }
+    return isNew ? movie : state.movies.find(m => m.id === movie.id);
+  }
+  function commitAction(movie) {
+    const context = pending;
+    pending = null;
+    if (context?.isNew) getState().movies.push(movie);
+    context?.onCommit?.();
+    commit();
+    if (context) openDetail(movie.id);
+    context?.afterCommit?.();
+  }
   function selectMovie(id) {
     detailState.movieId = id;
-    detailState.detachedMovie = null;
   }
   function enter(id) {
     if (!getState().movies.some(movie => movie.id === id)) return false;
@@ -95,7 +120,7 @@ CineverseFeatures.detail = function createDetail(
     return /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : d.slice(0, 10) || '—';
   }
   function currentDetailMovie() {
-    return getState().movies.find(m => m.id === detailState.movieId) || detailState.detachedMovie;
+    return getState().movies.find(m => m.id === detailState.movieId);
   }
   function openDetail(id) {
     if (!enter(id)) return;
@@ -107,11 +132,8 @@ CineverseFeatures.detail = function createDetail(
     const info = m.info || {},
       personal = m.personal || {},
       tv = m.mediaType === 'tv',
-      history = [...(m.watchHistory || [])].sort((a, b) =>
-        String(b.date || '').localeCompare(String(a.date || ''))
-      ),
-      plans = m.plans || [],
-      currentPlan = plans.find(p => p.month === CURRENT_MONTH) || plans.find(p => p.status !== 'deferred');
+      history = window.CineverseDomain.newestWatches(m),
+      currentPlan = window.CineverseDomain.editablePlan(m,CURRENT_MONTH);
     els.detailTitle.textContent = info.title || (tv ? '未命名剧集' : '未命名电影');
     els.detailOriginal.textContent =
       [info.originalTitle, info.year].filter(Boolean).join(' · ') || String(info.year || '');
@@ -124,6 +146,8 @@ CineverseFeatures.detail = function createDetail(
     els.detailReleaseLabel.textContent = tv ? '首播' : '上映';
     els.detailRelease.textContent =
       (tv ? info.firstAirDate || info.releaseDate : info.releaseDate) || info.year || '未知';
+    $('detailProgress').hidden = !tv;
+    $('detailProgress').textContent = tv ? window.CineverseDomain.progressLabel(m) + ' · 更新进度' : '';
     els.detailMediaType.textContent = mediaTypeLabel(m);
     els.detailSeriesFact.classList.toggle('hidden', !tv);
     els.detailSeriesMeta.textContent = tv
@@ -143,39 +167,38 @@ CineverseFeatures.detail = function createDetail(
       ? `<img src="${escAttr(info.posterUrl)}" alt="${escAttr(info.title)} 海报">`
       : `<div class="poster-title">${esc(info.title || mediaTypeLabel(m))}</div>`;
     els.detailFavorite.classList.toggle('on', Boolean(personal.favorite));
-    const wants = personal.want == null ? personal.status === 'want' : Boolean(personal.want),
-      watched = history.length > 0;
+    const wants = window.CineverseDomain.wantsMovie(m),
+      watched = window.CineverseDetail.isWatched(m);
     els.detailStatusBtn.textContent = wants ? '已想看' : '想看';
     els.detailStatusBtn.classList.toggle('primary', wants);
-    els.detailAddWatchBtn.textContent = watched ? '已看过' : '看过';
+    els.detailStatusBtn.setAttribute('aria-pressed',String(wants));
+    els.detailAddWatchBtn.textContent = watched ? '再记一次' : '记录观看';
+    $('clearWatchMenu').hidden = !history.length;
+    $('clearWatchMenu').open = false;
     els.detailAddWatchBtn.classList.toggle('primary', watched);
-    els.detailPlanBtn.textContent = currentPlan ? '已加入计划' : '加入计划';
+    els.detailPlanBtn.textContent = currentPlan ? '调整计划' : '加入计划';
+    els.detailTags.hidden = !personal.tags?.length;
     els.detailTags.innerHTML = (personal.tags || []).length
       ? (personal.tags || []).map(t => `<span>${esc(t)}</span>`).join('')
-      : '<span>尚未添加个人标签</span>';
+      : '';
     els.detailRating.textContent = personal.rating != null ? personal.rating.toFixed(1) : '—';
     els.detailStars.textContent =
       personal.rating == null
         ? '☆☆☆☆☆'
         : '★★★★★'.slice(0, Math.max(1, Math.round(personal.rating / 2))) +
           '☆☆☆☆☆'.slice(Math.max(1, Math.round(personal.rating / 2)));
-    els.detailLastWatch.textContent = history[0]?.date
-      ? `最近观看：${formatDate(history[0].date)}`
+    const latest = window.CineverseDomain.latestSession(m);
+    els.detailLastWatch.textContent = latest?.date
+      ? `最近观看：${formatDate(latest.date)}`
       : '尚未记录观看日期';
     els.detailPlanMeta.textContent = currentPlan
       ? `${currentPlan.plannedDate || currentPlan.month} · ${currentPlan.status === 'completed' ? '已完成' : currentPlan.status === 'deferred' ? '延期' : '计划中'}`
       : '未加入观影计划';
-    const r = m.radar || {},
-      publicScore = publicScoreFor(m);
+    const publicScore = publicScoreFor(m);
     els.detailRadarBadge.textContent = '大众口碑';
     els.detailRadarDate.textContent = '';
-    els.detailPublicScore.textContent = publicDisplay(m).text.replace(/^★ /, '');
-    els.detailPublicScore.title = publicDisplay(m).title;
-    els.detailMatchScore.textContent = '';
+    window.CineverseDetail.renderScore(publicScore, publicDisplay(m));
     els.detailRadarReason.textContent = '';
-    const publicStars = $('detailPublicStars'),
-      publicFilled = publicScore == null ? 0 : Math.max(1, Math.round(Number(publicScore) / 2));
-    if (publicStars) publicStars.textContent = '★★★★★'.slice(0, publicFilled) + '☆☆☆☆☆'.slice(publicFilled);
     renderWatchHistory(m, history);
     renderRelated(m);
     refreshPublicScore(m, renderDetail);
@@ -196,23 +219,25 @@ CineverseFeatures.detail = function createDetail(
         const seasonMark = isSeasonSourceWatch(m, w),
           el = document.createElement('div');
         el.className = 'watch-entry';
-        el.innerHTML = `<div class="watch-date">${esc(formatDate(w.date))}</div><div><div class="watch-rating">${w.rating != null ? '★ ' + Number(w.rating).toFixed(1) : '未评分'}${seasonMark ? ` · 第 ${w.sourceSeason} 季` : ''}</div><div class="watch-copy">${seasonMark ? '豆瓣分季标记' : esc(w.venue || '未记录观影场景')}${watchNote(w.note)}</div></div><button title="删除这条记录" data-delete-watch="${i}">×</button>`;
+        el.innerHTML = `<div class="watch-date">${esc(w.date ? formatDate(w.date) : '日期不详')}</div><div><div class="watch-rating">${w.rating != null ? '★ ' + Number(w.rating).toFixed(1) : '未评分'}${seasonMark ? ` · 第 ${Number(w.sourceSeason)} 季` : ''}</div><div class="watch-copy">${seasonMark ? '豆瓣分季标记' : esc(w.venue || '未记录观影场景')}${watchNote(w.note)}</div></div><button title="删除这条记录" data-delete-watch="${i}">×</button>`;
         els.detailWatchList.appendChild(el);
       });
     const sessions = history.filter(w => !isSeasonSourceWatch(m, w)),
       seasonMarks = history.filter(w => isSeasonSourceWatch(m, w));
     els.detailWatchCount.textContent =
       sessions.length + (seasonMarks.length ? ` + ${seasonMarks.length}季标记` : '');
-    const asc = [...history]
+    const asc = [...sessions]
       .filter(w => w.date)
       .sort((a, b) => String(a.date || '9999').localeCompare(String(b.date || '9999')));
     els.detailFirstWatch.textContent = asc[0]?.date ? String(asc[0].date).slice(0, 10) : '—';
     els.detailTotalMinutes.textContent = m.mediaType === 'tv' ? '—' : (m.info.runtime || 0) * sessions.length;
     const ratings = sessions
+      .filter(w=>w.date)
       .slice()
       .reverse()
       .map(x => x.rating)
       .filter(x => x != null);
+    els.detailTrend.closest('.rating-trend').hidden = ratings.length < 2;
     els.detailTrend.innerHTML = ratings.length
       ? ratings
           .map(
@@ -236,22 +261,23 @@ CineverseFeatures.detail = function createDetail(
       .filter(x => x.score > 0)
       .sort((a, b) => b.score - a.score || (b.m.personal?.rating || 0) - (a.m.personal?.rating || 0))
       .slice(0, 4);
+    els.detailRelated.closest('.detail-related-block').hidden = !related.length;
     els.detailRelated.innerHTML = related.length
       ? related
           .map(
             ({ m: x }) =>
-              `<article class="related-card" data-related-id="${escAttr(x.id)}"><div class="related-poster">${x.info.posterUrl ? `<img src="${escAttr(x.info.posterUrl)}" alt="${escAttr(x.info.title)} 海报" loading="lazy">` : ''}</div><div class="related-body"><div class="related-title">${esc(x.info.title)}</div><div class="related-meta">${x.info.year || '年份未知'} · ${esc((x.info.directors || [])[0] || '导演未知')}</div><div class="related-score">${x.personal?.rating != null ? '★ ' + x.personal.rating.toFixed(1) : '未评分'}</div></div></article>`
+              `<article class="related-card" tabindex="0" role="button" data-related-id="${escAttr(x.id)}"><div class="related-poster">${x.info.posterUrl ? `<img src="${escAttr(x.info.posterUrl)}" alt="${escAttr(x.info.title)} 海报" loading="lazy">` : ''}</div><div class="related-body"><div class="related-title">${esc(x.info.title)}</div><div class="related-meta">${x.info.year || '年份未知'} · ${esc(x.info.directors?.some(d => dirs.has(d)) ? '同主创 · ' + x.info.directors.find(d => dirs.has(d)) : '同标签 · ' + (x.personal?.tags || []).find(t => tags.has(t)))}</div><div class="related-score">${x.personal?.rating != null ? '★ ' + x.personal.rating.toFixed(1) : '未评分'}</div></div></article>`
           )
           .join('')
       : '<div class="watch-empty" style="grid-column:1/-1">暂无足够的关联收藏</div>';
   }
-  function toggleDetailPlan() {
-    const m = currentDetailMovie();
+  function toggleDetailPlan(date = '', draft = null) {
+    const m = draft || currentDetailMovie();
     if (!m) return;
-    const plan = getPlan(m, CURRENT_MONTH) || (m.plans || []).find(p => p.status !== 'deferred');
-    detailState.planMonth = plan?.month || null;
+    const plan = date ? getPlan(m,date.slice(0,7)) : window.CineverseDomain.editablePlan(m,CURRENT_MONTH);
+    detailState.plan = plan || null;
     els.detailPlanTitle.textContent = plan ? '修改观影计划' : '加入观影计划';
-    els.detailPlanDate.value = plan?.plannedDate || localToday();
+    els.detailPlanDate.value = date || plan?.plannedDate || (plan && plan.month !== CURRENT_MONTH ? plan.month + '-01' : localToday());
     els.detailPlanCurrent.classList.toggle('hidden', !plan);
     els.detailPlanCurrent.textContent = plan
       ? `当前计划时间：${plan.plannedDate || plan.month + '（未指定日期）'}`
@@ -261,44 +287,43 @@ CineverseFeatures.detail = function createDetail(
     els.detailPlanDialog.showModal();
   }
   function saveDetailPlan() {
-    const m = currentDetailMovie();
+    const m = resolveAction('plan');
     if (!m) return;
     const date = els.detailPlanDate.value || localToday(),
       month = date.slice(0, 7);
     m.plans = m.plans || [];
-    const current = detailState.planMonth ? m.plans.find(p => p.month === detailState.planMonth) : null;
-    if (current && current.month !== month) m.plans = m.plans.filter(p => p !== current);
-    let plan = m.plans.find(p => p.month === month);
-    if (plan) {
-      plan.status = 'planned';
-      plan.plannedDate = date;
-      plan.movedTo = null;
-    } else m.plans.push({ month, status: 'planned', plannedDate: date, movedTo: null });
-    detailState.planMonth = null;
+    const current = detailState.plan;
+    if (current && !m.plans.includes(current)) return toastMsg('计划已更新，请重新打开');
+    const plan = current || m.plans.find(p => p.month === month);
+    if (plan && !window.CineversePlan.reschedule(m, plan, date)) {
+      toastMsg('该月已有这部影片的计划，请在月度计划中调整');
+      return;
+    }
+    if (!plan) m.plans.push({ month, status: 'planned', plannedDate: date });
+    detailState.plan = null;
     m.updatedAt = new Date().toISOString();
-    commit();
+    commitAction(m);
     els.detailPlanDialog.close();
     toastMsg(`已安排在 ${date} 观看《${m.info.title}》`);
   }
   function clearDetailPlan() {
-    const m = currentDetailMovie();
+    const m = resolveAction('plan');
     if (!m) return;
-    m.plans = (m.plans || []).filter(p => p.month !== detailState.planMonth);
-    detailState.planMonth = null;
+    const index = m.plans.indexOf(detailState.plan);
+    if (index < 0) return toastMsg('计划已更新，请重新打开');
+    m.plans.splice(index,1);
+    detailState.plan = null;
     m.updatedAt = new Date().toISOString();
     commit();
     els.detailPlanDialog.close();
     toastMsg(`已清除《${m.info.title}》的观影计划`);
   }
-  function showLibraryWarning(m, kind) {
+  function showLibraryWarning(m) {
     const dialog = $('libraryWarningDialog'),
       title = $('libraryWarningTitle'),
       copy = $('libraryWarningCopy');
-    title.textContent = kind === 'watch' ? '删除全部观看记录？' : '移除想看状态？';
-    copy.innerHTML =
-      kind === 'watch'
-        ? `确认删除《${esc(m.info.title)}》的全部观看记录吗？<br>观看日期、文字记录与个人评分会一并移除。`
-        : `确认移除《${esc(m.info.title)}》的想看状态吗？`;
+    title.textContent = '清空观看记录？';
+    copy.textContent = `将删除《${m.info.title}》的 ${m.watchHistory.length} 条观看记录及个人评分，保留影片、星标、标签和计划。`;
     dialog.showModal();
     return new Promise(resolve => {
       const finish = value => {
@@ -313,41 +338,21 @@ CineverseFeatures.detail = function createDetail(
       };
     });
   }
-  function removeDetailMovieIfOrphan(m) {
-    if (!window.CineverseDetail.isOrphan(m)) return false;
-    getState().movies = getState().movies.filter(x => x.id !== m.id);
-    detailState.detachedMovie = m;
-    commit();
-    toastMsg(`《${m.info.title}》已移出影视库`);
-    return true;
-  }
-  async function toggleDetailWant() {
+  function toggleDetailWant() {
     const m = currentDetailMovie();
     if (!m) return;
-    const wants = window.CineverseDetail.wantsMovie(m);
-    if (wants) {
-      if (!(await showLibraryWarning(m, 'want'))) return;
-      stateActions.setWanted(m.id, false);
-      const next = getState().movies.find(x => x.id === m.id);
-      if (next && removeDetailMovieIfOrphan(next)) return;
-      toastMsg('已移除想看标记');
-    } else {
-      stateActions.setWanted(m.id, true);
-      toastMsg('已标记为想看，并保留在影视库');
-    }
+    const next = !window.CineverseDetail.wantsMovie(m);
+    stateActions.setWanted(m.id, next);
+    toastMsg(next ? '已加入想看' : '已取消想看，作品仍保留在影视库');
   }
-  async function toggleDetailWatched() {
+  async function clearAllRecords() {
     const m = currentDetailMovie();
-    if (!m) return;
-    if (!window.CineverseDetail.hasWatches(m)) {
-      openWatchModal();
-      return;
-    }
-    if (!(await showLibraryWarning(m, 'watch'))) return;
+    if (!m?.watchHistory?.length || !(await showLibraryWarning(m))) return;
+    if (currentDetailMovie() !== m) return;
     window.CineverseDetail.clearWatches(m);
-    if (removeDetailMovieIfOrphan(m)) return;
+    window.CineversePlan.syncCompletions(m);
     commit();
-    toastMsg('已删除全部观看记录与评分');
+    toastMsg('已清空观看记录，保留影片和计划');
   }
   function renderQuickWatchPicker() {
     const q = (els.quickWatchSearch.value || '').trim().toLowerCase(),
@@ -366,24 +371,28 @@ CineverseFeatures.detail = function createDetail(
       ? rows
           .map(
             m =>
-              `<div class="quick-watch-row" data-quick-watch-id="${escAttr(m.id)}"><div class="quick-watch-poster">${m.info.posterUrl ? `<img src="${escAttr(m.info.posterUrl)}" alt="">` : ''}</div><div class="quick-watch-copy"><b>${esc(m.info.title)}</b><span>${mediaTypeIcon(m)} ${mediaTypeLabel(m)} · ${m.info.year || '年份未知'} · ${esc((m.info.directors || [])[0] || (m.mediaType === 'tv' ? '主创未知' : '导演未知'))}</span></div><em>记录 →</em></div>`
+              `<button type="button" class="quick-watch-row" data-quick-watch-id="${escAttr(m.id)}"><div class="quick-watch-poster">${m.info.posterUrl ? `<img src="${escAttr(m.info.posterUrl)}" alt="">` : ''}</div><div class="quick-watch-copy"><b>${esc(m.info.title)}</b><span>${mediaTypeIcon(m)} ${mediaTypeLabel(m)} · ${m.info.year || '年份未知'} · ${esc((m.info.directors || [])[0] || (m.mediaType === 'tv' ? '主创未知' : '导演未知'))}</span></div><em>记录 →</em></button>`
           )
           .join('')
       : '<div class="quick-watch-empty">没有找到匹配的影视作品。</div>';
   }
   function openQuickWatchPicker() {
     if (!(getState().movies || []).length) {
-      toastMsg('影视库还是空的，先添加一部作品');
-      openMovieModal();
+      const search = document.getElementById('globalSearch');
+      if (!search) { openMovieModal(); return; }
+      search.focus();
+      search.scrollIntoView({block:'nearest'});
+      toastMsg('搜索片名，然后选择“看过”');
       return;
     }
     els.quickWatchSearch.value = '';
     renderQuickWatchPicker();
     els.quickWatchDialog.showModal();
   }
-  function openWatchModal() {
-    const m = currentDetailMovie();
+  function openWatchModal(draft = null, planIndex) {
+    const m = draft || currentDetailMovie();
     if (!m) return;
+    detailState.selectedPlan = planIndex == null ? null : m.plans?.[planIndex];
     els.watchDateInput.value = localToday();
     els.watchRatingInput.value = m.personal?.rating ?? '';
     els.watchVenueInput.value = '';
@@ -391,23 +400,16 @@ CineverseFeatures.detail = function createDetail(
     els.watchModal.showModal();
   }
   function saveWatchRecord() {
-    const m = currentDetailMovie();
+    const m = resolveAction('watch');
     if (!m) return;
     const rating = els.watchRatingInput.value !== '' ? Number(els.watchRatingInput.value) : null;
-    m.watchHistory = m.watchHistory || [];
-    m.watchHistory.push({
-      date: els.watchDateInput.value || localToday(),
+    window.CineversePlan.recordWatch(m, {
+      date: els.watchDateInput.value,
       rating,
       note: els.watchNoteInput.value.trim(),
       venue: els.watchVenueInput.value.trim()
-    });
-    m.personal.status = 'watched';
-    if (rating != null) m.personal.rating = rating;
-    const month = (els.watchDateInput.value || '').slice(0, 7);
-    const p = (m.plans || []).find(x => x.month === month);
-    if (p) p.status = 'completed';
-    m.updatedAt = new Date().toISOString();
-    commit();
+    },detailState.selectedPlan);
+    commitAction(m);
     els.watchModal.close();
     toastMsg('这一晚已经写进你的影视宇宙 ✦');
   }
@@ -425,7 +427,7 @@ CineverseFeatures.detail = function createDetail(
     });
     onClick('[data-lib-watched]', libWatched => {
       selectMovie(libWatched.dataset.libWatched);
-      toggleDetailWatched();
+      openWatchModal();
     });
     onClick('[data-lib-plan]', libPlan => {
       selectMovie(libPlan.dataset.libPlan);
@@ -433,22 +435,21 @@ CineverseFeatures.detail = function createDetail(
     });
     onClick('[data-lib-watch]', libWatch => {
       selectMovie(libWatch.dataset.libWatch);
-      openWatchModal();
+      openWatchModal(null,libWatch.closest('[data-plan-index]')?.dataset.planIndex);
     });
     onClick('[data-delete-watch]', dw => {
       const m = currentDetailMovie();
       if (m && confirm('删除这条观影记录？')) {
-        const hist = [...(m.watchHistory || [])].sort((a, b) =>
-          String(b.date || '').localeCompare(String(a.date || ''))
-        );
+        const hist = window.CineverseDomain.newestWatches(m);
         const target = hist[Number(dw.dataset.deleteWatch)];
         const idx = m.watchHistory.indexOf(target);
         if (idx >= 0) m.watchHistory.splice(idx, 1);
         if (!m.watchHistory.length) {
-          if (m.personal.status === 'watched') m.personal.status = m.personal.want ? 'want' : 'follow';
-          m.personal.rating = null;
+          if (m.personal.status === 'watched') m.personal.status = m.personal.want ? 'want' : 'unwatched';
         }
-        if (removeDetailMovieIfOrphan(m)) return;
+        if (!isSeasonSourceWatch(m, target)) window.CineverseDomain.refreshRating(m);
+        m.updatedAt = new Date().toISOString();
+        window.CineversePlan.syncCompletions(m);
         commit();
         toastMsg('已删除观影记录');
       }
@@ -473,13 +474,29 @@ CineverseFeatures.detail = function createDetail(
       toastMsg(favorite ? '已点亮收藏星标' : '已取消星标');
     });
     els.detailStatusBtn.addEventListener('click', toggleDetailWant);
-    els.detailPlanBtn.addEventListener('click', toggleDetailPlan);
+    els.detailPlanBtn.addEventListener('click', () => toggleDetailPlan());
+    for (const dialog of [els.watchModal, els.detailPlanDialog]) {
+      dialog.addEventListener('close', () => { if (!dialog.open) pending = null; });
+      for (const event of ['cineverse:account-change','cineverse:backup-restored']) {
+        window.addEventListener(event, () => { if (dialog.open) dialog.close(); pending = null; });
+      }
+    }
+    $('detailProgress').addEventListener('click', () => {
+      const m = currentDetailMovie();
+      if (!m) return;
+      openMovieModal(m.id);
+      if (['unwatched','want'].includes(m.personal.status)) {
+        $('movieStatusInput').value = 'watching';
+        $('movieStatusInput').dispatchEvent(new Event('change'));
+      }
+      ($('movieProgress').hidden ? $('movieStatusInput') : $('movieSeason')).focus();
+    });
     els.detailEditBtn.addEventListener('click', () => {
       const m = currentDetailMovie();
       if (m) openMovieModal(m.id);
     });
-    els.detailAddWatchBtn.addEventListener('click', toggleDetailWatched);
-    els.detailAddWatchBtn2.addEventListener('click', openWatchModal);
+    $('clearWatchRecords').addEventListener('click', clearAllRecords);
+    els.detailAddWatchBtn.addEventListener('click', () => openWatchModal());
     els.detailPlanClose.addEventListener('click', () => els.detailPlanDialog.close());
     els.detailPlanCancel.addEventListener('click', () => els.detailPlanDialog.close());
     els.detailPlanClear.addEventListener('click', clearDetailPlan);
@@ -501,7 +518,7 @@ CineverseFeatures.detail = function createDetail(
     hasSelection: () => Boolean(detailState.movieId),
     open: openDetail,
     openWatch,
-    openWatchModal,
+    prepareAction,
     openQuickWatchPicker
   });
 };

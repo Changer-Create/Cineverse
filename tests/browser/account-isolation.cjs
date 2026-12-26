@@ -140,11 +140,84 @@ async function fullRowSwitchScenario() {
   }
 }
 
+async function logoutScenario(mode) {
+  const context = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+  try {
+    const page = await context.newPage();
+    page.setDefaultTimeout(7000);
+    await page.route('**/*',r => r.request().url().startsWith(server.base + '/') ? r.continue()
+      : r.fulfill({ status:200, contentType:'application/json', body:'[]' }));
+    await page.addInitScript(mode => {
+      const user = {id:'isolated-user',email:'sample@example.test'};
+      const signed = !sessionStorage.getItem('didLogout');
+      if (signed) {
+        localStorage.setItem('movie-collection-v2', JSON.stringify({
+          movies:[{id:'keep-me',info:{title:'测试用片库'},personal:{favorite:true}}],settings:{profileName:'样本用户'}
+        }));
+        localStorage.setItem('movie-library-filter-schemes-v1','[{}]');
+      }
+      let listener;
+      window.supabase = {createClient:()=>({
+        auth:{
+          getSession:async()=>({data:{session:signed ? {user} : null}}),
+          onAuthStateChange:fn=>{ listener=fn; },
+          signOut:async()=>{
+            if (mode === 'changed') {
+              const state = JSON.parse(localStorage.getItem('movie-collection-v2'));
+              state.movies[0].info.title = '刚刚编辑';
+              localStorage.setItem('movie-collection-v2',JSON.stringify(state));
+            }
+            sessionStorage.setItem('didLogout','1');
+            listener('SIGNED_OUT',null);
+            return {error:null};
+          }
+        },
+        from:()=>({
+          select(){return this;},eq(){return this;},maybeSingle:async()=>({data:null,error:null}),
+          upsert:async(payload)=>{
+            if (window.failSync) return {error:new Error('offline')};
+            sessionStorage.setItem('uploaded',JSON.stringify(payload.data_json));
+            return {error:null};
+          }
+        })
+      })};
+    },mode);
+    await page.goto(server.base+'/index.html#home');
+    await page.waitForFunction(()=>localStorage.getItem('movie-cloud-owner-v1') === 'isolated-user');
+    await page.locator('.profile').click();
+    await page.locator('[data-account-logout]').click();
+    if (await page.locator('#clearOnLogout').isChecked()) throw new Error('clearing local data cannot be the default');
+    await page.locator('[data-account-return]').click();
+    await page.locator('[data-account-logout]').click();
+    if (mode !== 'keep') await page.locator('#clearOnLogout').check();
+    if (mode === 'offline') await page.evaluate(()=>{ window.failSync=true; });
+    await page.locator('[data-account-confirm-logout]').click();
+    if (mode === 'clear') {
+      await page.waitForFunction(()=>sessionStorage.didLogout && !localStorage.getItem('movie-cloud-owner-v1')
+        && document.getElementById('welcomePaths')?.checkVisibility());
+    } else if (mode === 'offline') {
+      await page.waitForFunction(()=>document.getElementById('logoutInfo')?.textContent.includes('未同步'));
+    } else await page.locator('#movieAuthStatus').waitFor();
+    const result = await page.evaluate(()=>({
+      movies:JSON.parse(localStorage.getItem('movie-collection-v2')).movies,
+      schemes:localStorage.getItem('movie-library-filter-schemes-v1'),
+      uploaded:JSON.parse(sessionStorage.getItem('uploaded')),
+      signedOut:!!sessionStorage.didLogout
+    }));
+    if (result.uploaded.movies[0]?.id !== 'keep-me') throw new Error('logout must not upload an empty library');
+    if (result.signedOut !== (mode !== 'offline')) throw new Error('unexpected signout: '+mode);
+    if (mode === 'clear' ? result.movies.length || result.schemes : !result.movies[0]?.personal?.favorite || !result.schemes)
+      throw new Error('wrong local data after logout: '+mode);
+    if (mode === 'changed' && result.movies[0].info.title !== '刚刚编辑') throw new Error('late edit was lost');
+  } finally { await context.close(); }
+}
+
 async function main() {
   server = await startSite();
   browser = await launchBrowser();
   await metadataSwitchScenario();
   await fullRowSwitchScenario();
+  for (const mode of ['keep','clear','offline','changed']) await logoutScenario(mode);
   console.log('Account context isolation regression passed.');
 }
 

@@ -56,6 +56,14 @@
     save();
     renderAll();
   }
+  function publishImport(movies, settings, targetIds = []) {
+    const state = getState();
+    const center = state.tmdbMatchCenter;
+    const resumeIds = [...new Set([...center.resumeIds, ...targetIds])];
+    stateGateway.replace({ ...state, movies, settings:{ ...state.settings, ...settings },
+      tmdbMatchCenter:{ ...center, resumeIds, paused:resumeIds.length > 0 }
+    }, { source:'library-import', reason:'merge' });
+  }
   function restoreBackup(candidate) {
     stateGateway.replace(restoreState(candidate), {
       persist: true,
@@ -63,10 +71,11 @@
       reason: 'backup-restore',
       contextReplace: true
     });
+    window.dispatchEvent(new Event('cineverse:backup-restored'));
     settings.apply();
     renderAll();
   }
-  const sharedUi = Object.freeze({ ...shared, getState, save, commit, setView, toastMsg });
+  const sharedUi = Object.freeze({ ...shared, getState, save, commit, setView, toastMsg, getContextVersion:stateGateway.getContextVersion });
   const scores = features.scores();
   const queue = features.queue({ getState });
   const library = features.library(sharedUi, {
@@ -78,31 +87,27 @@
   const editor = features.editor(sharedUi, { tmdb, queue, unselect: library.unselect });
   const detail = features.detail(sharedUi, { stateActions, openMovieModal: editor.open, scores });
   const matching = features.matching(sharedUi, { tmdb, queue, openMovieModal: editor.open });
-  const bulk = features.bulk(sharedUi, { tmdb, queue });
   const watched = features.watched(sharedUi, { openQuickWatchPicker: detail.openQuickWatchPicker });
   const radar = features.radar(sharedUi, {
     tmdb,
     openDetail: detail.open,
-    openWatchModal: detail.openWatchModal
+    prepareAction: detail.prepareAction
   });
   const home = features.home(sharedUi, {
     scores,
-    radarItems: radar.radarItems,
+    weeklyRadar: radar.weekly,
     findMovieForRadar: radar.findMovieForRadar,
     openDetail: detail.open,
     showRecent: watched.showRecent
   });
   const plan = features.plan(sharedUi);
-  const stats = features.stats(sharedUi);
+  const stats = features.stats(sharedUi, { openQuickWatchPicker: detail.openQuickWatchPicker });
   const settings = features.settings(sharedUi, { tmdb });
   const imports = features.imports(sharedUi, {
-    restoreBackup,
-    runBatchTmdbCompletion: matching.complete,
-    showImportedLibrary() {
-      library.clearFilters();
-      setView('library');
-    }
+    restoreBackup, publishImport, startMatching:matching.complete, matchingBusy:matching.busy,
+    matchesStorage:stateGateway.matchesStorage
   });
+  const bulk = features.bulk(sharedUi, { previewTitles: imports.previewTitles });
   const quotes = features.quotes(sharedUi);
   features.layout(sharedUi);
 
@@ -118,7 +123,7 @@
     home: { element: els.homeView },
     library: { element: els.libraryView, enter: library.render },
     detail: { element: els.detailView, enter: detail.render },
-    match: { element: els.matchView, enter: matching.render },
+    match: { element: els.matchView, enter() { settings.syncImportSettings(); matching.render(); } },
     radar: { element: els.radarView, enter: radar.render },
     plan: { element: els.planView, enter: plan.render },
     watched: { element: els.watchedView, enter: watched.render },
@@ -144,6 +149,7 @@
   function renderAll() {
     home.render();
     library.render();
+    matching.updateBadge();
     for (const name of ['match', 'radar', 'plan', 'watched', 'stats', 'detail', 'settings']) {
       const { element, enter } = pages[name];
       if (element.classList.contains('hidden') || (name === 'detail' && !detail.hasSelection())) continue;
@@ -175,6 +181,11 @@
     setView(viewLink.dataset.viewLink);
   });
 
+  document.addEventListener('keydown', event => {
+    if (!['Enter',' '].includes(event.key) || event.defaultPrevented || event.repeat) return;
+    const link = event.target.closest?.('[role="button"][data-open-detail],[role="link"][data-open-detail],[role="button"][data-related-id]');
+    if (link && event.target === link) { event.preventDefault(); link.click(); }
+  });
   detail.bind(onClick);
   library.bind(onClick, editor.open);
   radar.bind(onClick);

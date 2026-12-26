@@ -68,6 +68,8 @@
         details.set(key, data);
         if (details.size > 100) details.delete(details.keys().next().value);
         policy().prune(cache()); save();
+        if (typeof window.dispatchEvent === 'function' && typeof CustomEvent === 'function')
+          window.dispatchEvent(new CustomEvent('cineverse:score-updated',{detail:{key}}));
         return data.vote_count > 0 ? data.vote_average : null;
       } catch (error) {
         policy().writeFailure(cache(), key);

@@ -14,7 +14,7 @@ const make=(id,type,tmdbId,title,score=null)=>({...structuredClone(template),id,
 const seed={...fixture,movies:[make('cold','movie',42,'冷启动有效评分'),make('empty','tv',42,'零投票作品',9),
  make('error','movie',43,'上游失败保留缓存'),make('unlinked','movie',null,'未关联作品')],
  home:{...fixture.home,radar:[],featured:['random']}};
-const random=make('random','movie',42,'同 ID 想看推荐');random.watchHistory=[];random.personal.status='want';seed.movies.push(random);
+const random=make('random','movie',42,'同 ID 想看推荐');random.watchHistory=[];random.personal.status='want';random.personal.want=true;seed.movies.push(random);
 const cache={'movie:43':{status:'success',score:8.1,fetchedAt:1,expiresAt:2}};
 const report={base:BASE_REF||'working-tree',url:'',viewport:[],requests:[],errors:[],console:[],checks:[]};
 let server,browser;
@@ -80,8 +80,8 @@ async function main(){
  await page.waitForTimeout(200);
  check('library scores agree',await page.locator('.library-score-box.public b').filter({hasText:'★ 7.9'}).count()===2);
  await page.locator('#libraryGrid [data-open-detail="empty"]').first().click();
- await page.waitForFunction(()=>!document.getElementById('detailView').classList.contains('hidden') && document.getElementById('detailPublicScore').textContent==='暂无评分');
- check('local detail respects empty',await page.locator('#detailPublicScore').textContent()==='暂无评分');
+ await page.waitForFunction(()=>!document.getElementById('detailView').classList.contains('hidden') && document.getElementById('detailPublicScore').textContent==='暂无公众评分');
+ check('local detail respects empty',await page.locator('#detailPublicScore').textContent()==='暂无公众评分');
  await page.locator('.nav [data-view="home"]').click();
  for(let i=0;i<3;i++){await page.locator('.nav [data-view="library"]').click();await page.locator('.nav [data-view="home"]').click();}
  check('repeated renders do not request again',report.requests.filter(x=>x.path==='/movie/42').length===1);
@@ -106,9 +106,10 @@ async function main(){
  await page.waitForTimeout(1000);
  check('external score and enrichment share request',report.requests.filter(x=>x.path==='/movie/78').length===1);
  check('external detail ignores old in-flight response',await page.locator('#detailTmdb').textContent()==='78' && await page.locator('#detailPublicScore').textContent()==='7.9');
+ check('external preview has four full stars at 7.9',await page.locator('#detailPublicStars').textContent()==='★★★★☆');
  await search();await page.locator('#globalTmdbSearchDrop .cv-global-search-result').nth(0).click();
  await page.waitForTimeout(800);
- check('external detail respects cached empty',await page.locator('#detailPublicScore').textContent()==='暂无评分');
+ check('external detail respects cached empty',await page.locator('#detailPublicScore').textContent()==='暂无公众评分');
  await page.locator('.nav [data-view="home"]').click();
 
 
@@ -121,6 +122,7 @@ async function main(){
  await page.locator('#recentGrid [data-open-detail="cold"]').click();
  await page.locator('#detailEditBtn').click();
  // The readonly field is normally populated by the TMDb picker; exercise its save boundary.
+ await page.locator('#movieExtras summary').click();
  await page.locator('#movieTmdbIdInput').evaluate(input=>{input.value='84';});
  await page.locator('#movieForm').evaluate(form=>form.requestSubmit());
  await page.locator('.nav [data-view="home"]').click();

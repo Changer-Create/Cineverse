@@ -20,7 +20,7 @@
   <link rel="stylesheet" href="styles/imports.css?v=96cb178e6d25">
   <link rel="stylesheet" href="styles/media.css?v=4c147166ee38">
   <link rel="stylesheet" href="styles/quotes.css?v=82f07188b2cc">
-  <link rel="stylesheet" href="ui-theme-nature-v2.css?v=20261226-wallpaper">
+  <link rel="stylesheet" href="ui-theme-nature-v2.css?v=e1b7a5e45e89">
 </head>
 <body>
 <div class="theme-backdrop" aria-hidden="true"></div>
@@ -30,12 +30,9 @@
     <nav class="nav" aria-label="主导航">
       <a class="active" href="#home" data-view="home"><span class="ico">⌂</span><span>首页</span></a>
       <a href="#library" data-view="library"><span class="ico">▣</span><span>影视库</span></a>
-      <a href="#match" data-view="match"><span class="ico">✦</span><span>匹配中心</span></a>
       <a href="#radar" data-view="radar"><span class="ico">◉</span><span>电影雷达</span></a>
       <a href="#plan" data-view="plan"><span class="ico">▦</span><span>月度计划</span></a>
-      <a href="#watched" data-view="watched"><span class="ico">▶</span><span>已观看</span></a>
-      <a href="#stats" data-view="stats"><span class="ico">⌁</span><span>统计分析</span></a>
-      <a href="#settings" data-view="settings"><span class="ico">⚙</span><span>设置</span></a>
+      <a href="#stats" data-view="stats"><span class="ico">⌁</span><span>观影分析</span></a>
     </nav>
     <div class="sidebar-quote" id="sidebarQuoteCard">
       <div class="moon"></div>
@@ -49,7 +46,7 @@
 
   <main class="main">
     <header class="topbar">
-      <label class="search"><span>⌕</span><input id="globalSearch" placeholder="搜索电影、剧集、主创、标签…" /></label>
+      <div class="search" role="search"><span aria-hidden="true">⌕</span><input id="globalSearch" type="search" enterkeyhint="search" aria-label="搜索片库与在线影片" placeholder="搜索片库与在线影片"><button type="button" id="globalSearchGo">搜索</button></div>
       <div></div>
       <div class="top-actions">
         <button class="icon-btn" title="快速添加" id="quickAdd">＋</button>
@@ -64,17 +61,22 @@
     <section class="hero">
       <div class="hero-copy">
         <div class="eyebrow">MOVIE UNIVERSE · <span id="homeHeroYear">—</span></div>
-        <h2>晚上好，<span id="homeGreetingName">电影爱好者</span> <span class="spark">✦</span></h2>
+        <h2><span id="homeGreeting">你好</span>，<span id="homeGreetingName">电影爱好者</span> <span class="spark">✦</span></h2>
         <p class="sub">每一部作品，都是你宇宙里独一无二的星光。</p>
       </div>
       <div class="stats" id="statsRow">
         <article class="stat-card"><div class="stat-icon">◉</div><div><div class="stat-label">今年已看</div><div class="stat-value" id="yearWatched">0</div><div class="stat-note" id="yearCompareNote">正在计算…</div></div></article>
         <article class="stat-card"><div class="stat-icon red">♥</div><div><div class="stat-label">想看</div><div class="stat-value" id="wantCount">0</div><div class="stat-note">待探索的故事</div></div></article>
         <article class="stat-card"><div class="stat-icon blue">▦</div><div><div class="stat-label">本月计划</div><div class="stat-value" id="planCount">0</div><div class="stat-note">已完成 <span id="planDone">0</span> 部</div></div></article>
-        <article class="stat-card"><div class="stat-icon gold">★</div><div><div class="stat-label">总收藏</div><div class="stat-value" id="totalCount">0</div><div class="stat-note">你的影视宇宙</div></div></article>
+        <article class="stat-card"><div class="stat-icon gold">★</div><div><div class="stat-label">已入库</div><div class="stat-value" id="totalCount">0</div><div class="stat-note">你的影视宇宙</div></div></article>
       </div>
     </section>
 
+      <section class="welcome-paths" id="welcomePaths" hidden aria-label="开始使用">
+        <button type="button" id="firstMovie"><b>搜索第一部电影</b><span>标记想看或记录一次观看</span></button>
+        <button type="button" data-view-link="match"><b>导入已有片单</b><span>豆瓣、片名列表或 CSV 文件</span></button>
+        <button type="button" data-view-link="radar"><b>发现值得看的电影</b><span>浏览热门和即将上映的影片</span></button>
+      </section>
     <section class="home-top-grid">
       <section class="panel" id="watched"><div class="panel-head"><div class="panel-title"><span class="star">★</span> 最近观看</div><button class="link-btn" id="recentSeeAll">查看全部 ›</button></div><div class="recent-grid" id="recentGrid"></div></section>
       <section class="panel random-panel">
@@ -103,14 +105,11 @@
         <div class="panel-head"><div class="panel-title"><span class="star">✦</span> 本周电影雷达 <span class="panel-kicker">为你精选的值得关注</span></div><button class="link-btn" data-view-link="radar">查看全部 ›</button></div>
         <div class="radar-grid" id="radarGrid"></div>
       </section>
-      <section class="panel" id="plan"><div class="panel-head"><div class="panel-title">本月观影计划</div><button class="link-btn" data-view-link="plan">查看计划 ›</button></div><div class="plan"><div class="plan-top"><div><div class="plan-count"><span id="planTopDone">0</span> / <span id="planTopAll">0</span></div><div class="stat-note" id="homePlanMonthLabel">本月</div></div><div style="text-align:right"><div class="plan-count" id="planPercent">0%</div><div class="stat-note">完成率</div></div></div><div class="progress"><i id="planBar"></i></div><div class="plan-list" id="planList"></div><button type="button" class="link-btn hidden" id="homePlanToggle" aria-controls="planList" aria-expanded="false"></button></div></section>
       <section class="panel insight">
         <div class="panel-head"><div class="panel-title">这一月的星图</div></div>
-        <div class="insight-body">
-          <div class="insight-grid"><div class="insight-item"><div class="n" id="monthRadarCount">0</div><div class="l">本月新增雷达</div></div><div class="insight-item"><div class="n" id="monthNinePlus">0</div><div class="l">9分以上</div></div><div class="insight-item"><div class="n" id="monthTopDirector">—</div><div class="l">最常见主创</div></div></div>
-          <div class="quote-card">“每一部作品，都是一次平行宇宙的旅行。”<br><span style="color:#8f99b8">愿你在光影里，遇见更好的自己。</span></div>
-        </div>
+        <div class="insight-body"></div>
       </section>
+      <section class="panel" id="plan"><div class="panel-head"><div class="panel-title">本月观影计划</div><button class="link-btn" data-view-link="plan">查看计划 ›</button></div><div class="plan"><div class="plan-top"><div><div class="plan-count"><span id="planTopDone">0</span> / <span id="planTopAll">0</span></div><div class="stat-note" id="homePlanMonthLabel">本月</div></div><div style="text-align:right"><div class="plan-count" id="planPercent">0%</div><div class="stat-note">完成率</div></div></div><div class="progress"><i id="planBar"></i></div><div class="plan-list" id="planList"></div><button type="button" class="link-btn hidden" id="homePlanToggle" aria-controls="planList" aria-expanded="false"></button></div></section>
     </section>
 
     </div>
@@ -135,12 +134,12 @@
 
         <section class="library-tools">
           <div class="filter-grid">
-            <div class="filter-cell filter-search"><label for="libKeyword">搜索</label><input id="libKeyword" type="search" placeholder="片名、导演、地区、标签"></div>
+            <div class="filter-cell filter-search"><label for="libKeyword">搜索</label><input id="libKeyword" type="search" placeholder="在片库中搜索片名、导演或标签"></div>
             <div class="filter-cell"><label>作品类型</label><input id="libMediaType" data-manual-list="libMediaTypeOptions" placeholder="全部 / 输入搜索"><datalist id="libMediaTypeOptions"><option value="全部"></option><option value="电影"></option><option value="剧集"></option><option value="待识别"></option></datalist></div>
             <div class="filter-cell"><label>年份</label><input id="libYear" data-manual-list="libYearOptions" placeholder="全部 / 输入年份"><datalist id="libYearOptions"></datalist><button class="exclude-toggle" data-exclude="year">包含</button></div>
             <div class="filter-cell"><label>导演</label><input id="libDirector" data-manual-list="libDirectorOptions" placeholder="全部 / 输入导演"><datalist id="libDirectorOptions"></datalist><button class="exclude-toggle" data-exclude="director">包含</button></div>
             <div class="filter-cell"><label>国家/地区</label><input id="libCountry" data-manual-list="libCountryOptions" placeholder="全部 / 输入国家或地区"><datalist id="libCountryOptions"></datalist><button class="exclude-toggle" data-exclude="country">包含</button></div>
-            <div class="filter-cell"><label>状态</label><input id="libStatus" data-manual-list="libStatusOptions" placeholder="选择状态"><datalist id="libStatusOptions"><option value="想看"></option><option value="看过"></option><option value="已计划"></option></datalist></div>
+            <div class="filter-cell"><label>状态</label><input id="libStatus" data-manual-list="libStatusOptions" placeholder="选择状态"><datalist id="libStatusOptions"><option value="想看"></option><option value="看过"></option><option value="在看"></option><option value="未看"></option><option value="本月计划"></option></datalist></div>
             <div class="filter-cell"><label>评分</label><div class="rating-filter-row"><select id="libRatingOp"><option value="all">全部</option><option value="gte">≥</option><option value="lte">≤</option><option value="eq">=</option><option value="gt">&gt;</option><option value="lt">&lt;</option><option value="unrated">未评分</option></select><input id="libRatingScore" type="number" data-manual-list="libRatingScoreOptions" min="0" max="10" step="0.1" placeholder="0–10" disabled><datalist id="libRatingScoreOptions"><option value="0"></option><option value="1"></option><option value="2"></option><option value="3"></option><option value="4"></option><option value="5"></option><option value="6"></option><option value="7"></option><option value="8"></option><option value="9"></option><option value="10"></option></datalist></div></div>
             <div class="filter-cell"><label>标签</label><input id="libTag" data-manual-list="libTagOptions" placeholder="全部 / 输入标签"><datalist id="libTagOptions"></datalist><button class="exclude-toggle" data-exclude="tag">包含</button></div>
             <div class="filter-cell"><label>月度计划</label><input id="libPlan" data-manual-list="libPlanOptions" placeholder="全部 / 输入月份"><datalist id="libPlanOptions"></datalist><button class="exclude-toggle" data-exclude="plan">包含</button></div>
@@ -154,20 +153,15 @@
               <span class="library-count" id="libShownText">当前显示 0 部</span>
             </div>
             <div class="toolbar-right">
-              <button class="tool-btn tmdb-batch-btn" id="batchTmdbBtn">✦ TMDb 匹配中心</button>
+              <button class="tool-btn tmdb-batch-btn" id="batchTmdbBtn">导入片单</button><span id="libraryPending" hidden></span>
               <button class="tool-btn" id="clearLibFilters">清除筛选</button>
-              <button class="tool-btn" id="bulkAddTitlesBtn">＋ 批量添加片名</button>
-              <button class="tool-btn gold" id="addMovieBtn">＋ 添加影视</button>
+              <button class="tool-btn gold" id="addMovieBtn">手动添加</button>
             </div>
             <div class="library-more-row">
               <button type="button" class="tool-btn" id="libraryMoreBtn" aria-expanded="false" aria-controls="libraryMore">更多操作</button>
               <span id="libResultCount" role="status"></span>
             </div>
             <div id="libraryMore" hidden></div>
-          </div>
-          <div class="batch-tmdb-inline hidden" id="batchTmdbInline">
-            <div class="batch-tmdb-inline-copy"><span class="batch-tmdb-pulse">✦</span><span id="batchTmdbInlineText">准备补全…</span></div>
-            <div class="batch-tmdb-inline-track"><i id="batchTmdbInlineBar"></i></div>
           </div>
         </section>
 
@@ -194,6 +188,16 @@
         <button type="button" id="batchSelectShown">全选当前页</button>
         <button type="button" id="batchPlan">加入本月</button>
       </div>
+      <dialog class="movie-modal compact-dialog" id="batchWatchDialog" aria-labelledby="batchWatchTitle">
+        <form id="batchWatchForm">
+          <div class="modal-head"><h3 id="batchWatchTitle">批量标记看过</h3></div>
+          <div class="modal-body"><p id="batchWatchCount"></p><div class="modal-field">
+            <label for="batchWatchDate">观看日期（留空记为日期不详，不计入年度）</label>
+            <input type="date" id="batchWatchDate">
+          </div></div>
+          <div class="modal-foot"><button type="button" id="batchWatchCancel">取消</button><button class="save" type="submit">确认标记</button></div>
+        </form>
+      </dialog>
       <dialog id="batchSelection" class="movie-modal" aria-labelledby="batchSelectionTitle">
         <div class="modal-head"><h3 id="batchSelectionTitle">已选影片</h3><button type="button" class="modal-close" aria-label="关闭已选影片" id="batchClose">×</button></div>
         <ul id="batchItems"></ul>
@@ -204,27 +208,64 @@
     </section>
 
 
-    <section id="matchView" class="page-view hidden" aria-label="TMDb 匹配中心">
-      <div class="match-shell">
-        <section class="match-hero">
-          <div class="match-hero-row">
-            <div class="match-title">
-              <div class="eyebrow">TMDB MATCHING CENTER · METADATA ORBIT</div>
-              <h2>TMDb 匹配中心 <span class="spark">✦</span></h2>
-              <div class="match-lastscan" id="matchLastScan">尚未运行集中扫描</div>
+          <section id="matchView" class="page-view hidden" aria-label="影片导入中心">
+        <div class="match-shell">
+          <section class="match-hero">
+            <div class="match-hero-row">
+              <div class="match-title"><h2>影片导入中心 <span class="spark">✦</span></h2></div>
+              <button type="button" class="link-btn" data-view-link="library">返回影视库 ›</button>
             </div>
-            <div class="match-actions">
-              <button type="button" class="match-more" id="matchMore" aria-expanded="false" aria-controls="matchExtraActions matchStats">扫描详情</button>
-              <div id="matchExtraActions">
+            <div class="import-paths">
+              <button type="button" id="openDouban" aria-pressed="true" aria-controls="doubanPanel">豆瓣片单</button>
+              <button type="button" id="bulkAddTitlesBtn">粘贴片名</button>
+              <button type="button" id="openCsv" aria-pressed="false" aria-controls="csvPanel">CSV 文件</button>
+            </div>
+            <section class="settings-card settings-card-douban" id="doubanPanel">
+              <div class="settings-card-head"><h3>豆瓣片单 · 本地导入</h3></div>
+              <div class="settings-card-body">
+                <div class="data-note">支持导入豆瓣“想看 / 看过”HTML、CSV 或 JSON，文件仅在本地解析。</div>
+                <details class="douban-guide"><summary>查看批量导入图文教程 <span>4 步完成</span></summary><div class="douban-guide-steps">
+                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-browser"><i></i><i></i><i></i></div><div class="guide-screen"><b>豆瓣电影 · 我的主页</b><span class="guide-pill">看过</span><span class="guide-pill">想看</span><em>进入需要导出的片单列表</em></div></div><b>1. 打开豆瓣片单</b><p>在电脑浏览器进入豆瓣电影个人主页，打开“看过”或“想看”列表。</p></article>
+                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-save"><kbd>Ctrl</kbd><b>+</b><kbd>S</kbd><span>Mac：⌘ S</span></div><div class="guide-file">HTML</div></div><b>2. 每页保存为 HTML</b><p>在列表页按 Ctrl+S（Mac 按 ⌘S），保存网页。不要保存成截图或 PDF。</p></article>
+                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-pages"><span>01.html</span><span>02.html</span><span>03.html</span><b>…</b></div></div><b>3. 多页一起选择</b><p>片单有多页就逐页保存。回到这里一次选择全部 HTML 文件，可同时导入几十页。</p></article>
+                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-drop">⇩<b>拖入全部文件</b><span>预览 → 导入 → TMDb 补全</span></div></div><b>4. 预览后导入</b><p>确认识别数量后点击“导入豆瓣片单”。重复导入会按豆瓣 ID 更新，不会重复堆叠。</p></article>
+                </div><div class="douban-guide-tip">提示：豆瓣“看过”的标记日期只会作为观看日期保存，不参与 TMDb 影片身份匹配。</div></details>
+                <details class="import-options"><summary>导入状态、观看日期和自动补全</summary>
+                <div class="setting-row"><div class="setting-copy"><b>默认导入状态</b><span>无法识别时使用默认值。</span></div><div class="setting-control"><select id="settingsDoubanMode"><option value="auto">自动识别</option><option value="watched">看过 → 已观看</option><option value="want">想看 → 想看</option></select></div></div>
+                <div class="setting-row"><div class="setting-copy"><b>导入后补全 TMDb</b></div><div class="setting-control"><button type="button" class="switch on" id="settingsDoubanAutoTmdb" aria-label="切换导入后 TMDb 补全"><i></i></button></div></div>
+                <div class="setting-row"><div class="setting-copy"><b>同步“看过”标记时间为观看时间</b><span>将豆瓣“看过”日期同步为观看日期。</span></div><div class="setting-control"><button type="button" class="switch on" id="settingsDoubanSyncWatchDate" aria-label="切换豆瓣观看时间同步"><i></i></button></div></div>
+                </details>
+                <label tabindex="0" role="button" class="douban-drop" id="settingsDoubanDrop"><b>拖入 / 选择豆瓣片单文件</b><span>HTML / CSV / JSON，可多选</span><input id="settingsDoubanFiles" type="file" multiple accept="text/html,.html,.htm,text/csv,.csv,application/json,.json" hidden></label>
+                <div class="douban-file-list" id="settingsDoubanFileList"></div>
+                <div class="douban-import-meta"><span class="douban-chip" id="settingsDoubanLast">尚未导入</span></div>
+                <div id="settingsDoubanStatus" class="douban-status">请选择文件后开始导入。</div>
+                <div class="settings-actions"><button class="primary" id="settingsDoubanImport" type="button">预览导入</button><button id="settingsDoubanClear" type="button">清空所选文件</button></div>
+              </div>
+            </section>
+
+            <section id="csvPanel" hidden>
+              <p>使用影视库导出的 CSV，或在表格中设置 title 列填写片名，可选填 year 列。空白单元格会保留已有资料。</p>
+              <input id="settingsImportCsv" aria-label="选择影视库 CSV" type="file" accept="text/csv,.csv">
+            </section>
+            <p role="status" id="importResult" hidden></p>
+          </section>
+          <section class="match-hero tasks">
+            <div class="match-hero-row">
+              <h3 id="taskTitle">资料补全</h3>
+              <div class="match-actions">
+              <button type="button" class="match-more" id="matchMore" aria-expanded="false" aria-controls="matchExtraActions matchStats matchLastScan">任务管理</button>
+                            <div id="matchExtraActions">
+                <button class="primary" id="matchStartScan" type="button">扫描未匹配影视</button>
               <button id="matchResetSkipped" type="button">恢复暂缓项目</button>
               <button id="matchRetryProblems" type="button">重试无结果 / 失败</button>
               <button id="matchDedupSeasons" type="button">合并豆瓣分季</button>
               </div>
               <button id="matchPauseResume" type="button" disabled>暂停扫描</button>
-              <button class="primary" id="matchStartScan" type="button">✦ 扫描未匹配影视</button>
+
             </div>
           </div>
-          <div class="match-progress hidden" id="matchProgress">
+          <div class="match-lastscan" id="matchLastScan"></div>
+            <div class="match-progress hidden" id="matchProgress">
             <div class="match-progress-head"><b id="matchProgressText">准备扫描…</b><span id="matchProgressPct">0%</span></div>
             <div class="match-progress-track"><i id="matchProgressBar"></i></div>
           </div>
@@ -237,7 +278,7 @@
           </div>
         </section>
 
-        <section class="match-panel">
+        <section class="match-panel" id="matchIssues">
           <div class="match-toolbar">
             <div class="match-tabs" id="matchTabs">
               <button class="match-tab active" data-match-tab="pending">待确认</button>
@@ -258,40 +299,37 @@
       <div class="radar-shell">
         <section class="radar-hero">
           <div class="radar-title-row">
-            <div><div class="eyebrow">DISCOVER NEW CINEMATIC WORLDS</div><h2>电影雷达 <span class="spark">✦</span></h2><p>把值得抵达的电影，提前标记在你的星图上。</p></div>
-            <div class="radar-hero-actions"><button class="secondary" id="radarAutoUpdateBtn">✦ 从 TMDb 更新</button><button class="secondary" id="radarImportBtn">⇩ 导入雷达</button><button class="primary" id="radarGoLibrary">打开影视库</button></div>
+            <div><div class="eyebrow">DISCOVER NEW CINEMATIC WORLDS</div><h2>电影雷达 <span class="spark">✦</span></h2><p>每次最多更新 20 部，来自 TMDb 和你的想看片单。</p></div>
+            <div class="radar-hero-actions">
+              <button class="primary" id="radarAutoUpdateBtn">更新本周片单</button>
+              <button class="secondary" id="radarGoLibrary">影视库</button>
+              <details class="radar-advanced"><summary>高级</summary><button type="button" class="secondary" id="radarImportBtn">导入雷达 JSON</button></details>
+            </div>
           </div>
-          <div class="radar-page-stats">
-            <div class="radar-page-stat"><span>雷达记录</span><b id="radarTotal">0</b><small>被雷达捕捉到的电影</small></div>
-            <div class="radar-page-stat"><span>强烈推荐</span><b id="radarStrong">0</b><small>优先值得你关注</small></div>
-            <div class="radar-page-stat"><span>高口碑</span><b id="radarHigh">0</b><small>公众口碑 9.0+</small></div>
-            <div class="radar-page-stat"><span>已经收藏</span><b id="radarCollected">0</b><small>已进入你的电影库</small></div>
-          </div>
+          <p id="radarCounts" class="radar-counts" aria-live="polite"></p>
         </section>
 
         <div class="radar-layout">
           <section class="radar-main-panel">
             <div class="radar-controls">
               <div class="radar-tabs">
-                <button class="radar-tab active" data-radar-tab="week">本周雷达</button>
+                <button class="radar-tab active" data-radar-tab="week">本周发现</button>
+                <button class="radar-tab" data-radar-tab="popular">本周热门</button>
                 <button class="radar-tab" data-radar-tab="upcoming">即将上映</button>
-                <button class="radar-tab" data-radar-tab="high">高口碑</button>
-                <button class="radar-tab" data-radar-tab="history">雷达历史</button>
+                <button class="radar-tab" data-radar-tab="high">高口碑新片</button>
+                <button class="radar-tab" data-radar-tab="want">想看重温</button>
+                <button class="radar-tab" data-radar-tab="similar">类型相近</button>
+                <button class="radar-tab" data-radar-tab="history">全部记录</button>
               </div>
               <div class="radar-filter-row">
-                <input id="radarKeyword" aria-label="搜索雷达推荐" type="search" placeholder="搜索片名 / 推荐理由 / 来源…">
-                <select id="radarMatch" aria-label="匹配度"><option value="">全部匹配度</option><option value="90">90% 以上</option><option value="80">80% 以上</option><option value="70">70% 以上</option></select>
-                <select id="radarSort" aria-label="雷达排序"><option value="matchDesc">匹配度优先</option><option value="publicDesc">公众口碑优先</option><option value="releaseAsc">上映日期优先</option><option value="newest">最近发现</option></select>
+                <input id="radarKeyword" aria-label="搜索雷达推荐" type="search" placeholder="搜索片名、类型或来源">
+                <select id="radarSort" aria-label="雷达排序"><option value="newest">最近发现</option><option value="publicDesc">评分从高到低</option><option value="releaseAsc">上映日期从早到晚</option></select>
               </div>
             </div>
             <div class="radar-page-grid" id="radarPageGrid"></div>
-            <div class="radar-empty hidden" id="radarEmpty">这一片星域暂时没有新的电影信号。</div>
+            <div class="radar-empty hidden" id="radarEmpty">点击“更新本周片单”，查看热门与即将上映的电影。</div>
           </section>
 
-          <aside class="radar-side">
-            <section class="radar-side-card"><h3>与你的审美共振</h3><div class="radar-tag-cloud" id="radarTasteTags"></div></section>
-            <section class="radar-side-card"><h3>本周雷达强度</h3><div class="radar-side-copy"><span id="radarPulseCopy">正在读取雷达数据…</span></div><div class="radar-pulse"><i id="radarPulseBar" style="width:0%"></i></div><div class="radar-side-list" id="radarSignalList"></div></section>
-          </aside>
         </div>
       </div>
     </section>
@@ -313,8 +351,9 @@
               <div class="detail-fact">▦ <span><i id="detailReleaseLabel">上映</i>：<b id="detailRelease">—</b></span></div>
               <div class="detail-fact">▣ <span>作品：<b id="detailMediaType">电影</b></span></div>
               <div class="detail-fact hidden" id="detailSeriesFact">◫ <span>剧集：<b id="detailSeriesMeta">—</b></span></div>
-              <div class="detail-fact"># <span>TMDb：<b id="detailTmdb">—</b></span></div>
+              <div class="detail-fact" hidden># <span>TMDb：<b id="detailTmdb">—</b></span></div>
             </div>
+            <button type="button" hidden id="detailProgress" class="link-btn"></button>
             <div class="detail-actions">
               <button class="primary" id="detailStatusBtn">想看</button>
               <button id="detailAddWatchBtn">看过</button>
@@ -325,12 +364,12 @@
           </div>
           <aside class="detail-side">
             <div class="detail-side-card"><div class="detail-score-label">我的评分</div><div class="detail-score"><span id="detailRating">—</span><small>/10</small></div><div class="detail-stars" id="detailStars">☆☆☆☆☆</div><div class="detail-side-meta"><span id="detailLastWatch">尚未记录观看日期</span><span id="detailPlanMeta">未加入月度计划</span></div></div>
-            <div class="detail-side-card detail-public-card"><div class="detail-score-label">大众口碑</div><div class="detail-score"><span id="detailPublicScore">—</span><small>/10</small></div><div class="detail-stars" id="detailPublicStars">☆☆☆☆☆</div><div class="detail-public-source">TMDb 用户评分</div><span class="hidden" id="detailRadarBadge"></span><b class="hidden" id="detailRadarDate"></b><b class="hidden" id="detailMatchScore"></b><div class="hidden" id="detailRadarReason"></div></div>
+            <div class="detail-side-card detail-public-card"><div class="detail-score-label">大众口碑</div><div class="detail-score"><span id="detailPublicScore">—</span><small>/10</small></div><div class="detail-stars" id="detailPublicStars">☆☆☆☆☆</div><div class="detail-public-source">TMDb 用户评分</div><span class="hidden" id="detailRadarBadge"></span><b class="hidden" id="detailRadarDate"></b><div class="hidden" id="detailRadarReason"></div></div>
           </aside>
         </section>
 
         <section class="detail-section">
-          <div class="detail-section-head"><button id="detailAddWatchBtn2">添加观影记录</button><h3>你的光影足迹</h3></div>
+          <div class="detail-section-head"><h3>你的光影足迹</h3><details id="clearWatchMenu" hidden><summary>更多</summary><button type="button" id="clearWatchRecords">清空观看记录</button></details></div>
           <div class="detail-watch-grid">
             <div class="watch-timeline detail-watch-primary" id="detailWatchList"></div>
             <div class="watch-side">
@@ -353,7 +392,7 @@
           </div>
           <div class="plan-page-stats">
             <div class="plan-page-stat"><span>本月计划</span><b id="planPageTotal">0</b><small>进入本月轨道的电影</small></div>
-            <div class="plan-page-stat"><span>已经看完</span><b id="planPageDone">0</b><small>完成的观影约定</small></div>
+            <div class="plan-page-stat"><span>已完成计划</span><b id="planPageDone">0</b><small>完成的观影约定</small></div>
             <div class="plan-page-stat"><span>完成率</span><b id="planPagePercent">0%</b></div>
             <div class="plan-page-stat"><span>计划时长</span><div class="plan-duration"><b id="planPageMinutes">0</b> 分钟</div></div>
           </div>
@@ -381,60 +420,49 @@
     </section>
 
 
-    <section id="watchedView" class="page-view hidden" aria-label="已观看">
+    <section id="watchedView" class="page-view hidden" aria-label="观看流水">
       <div class="watched-shell">
         <section class="watched-hero">
           <div class="watched-title-row">
-            <div><div class="eyebrow">WATCHED CONSTELLATION</div><h2>已观看 <span class="spark">✦</span></h2><p>每一次观看都是不同的夜晚；重看，也会留下新的坐标。</p></div>
-            <div class="watched-actions"><button id="watchedThisYear">今年</button><button class="primary" id="watchedRecordBtn">＋ 记录一次观看</button></div>
-          </div>
-          <div class="watched-stats">
-            <div class="watched-stat"><span>今年看过</span><b id="watchedYearFilms">0</b></div>
-            <div class="watched-stat"><span>观看次数</span><b id="watchedYearSessions">0</b></div><div class="watched-stat"><span>剧集季标记</span><b id="watchedSeasonMarks">0</b></div>
-            <div class="watched-stat"><span>今年电影时长</span><b id="watchedYearMinutes">0h</b></div>
-            <div class="watched-stat"><span>平均评分</span><b id="watchedAvgRating">—</b></div>
-            <div class="watched-stat"><span>重看次数</span><b id="watchedRewatchCount">0</b></div>
+            <h2>观看流水</h2>
+            <div class="watched-actions"><button data-view-link="stats">观影分析</button><button class="primary" id="watchedRecordBtn">＋ 记录观看</button></div>
           </div>
         </section>
         <section class="watched-toolbar">
-          <input id="watchedKeyword" type="search" placeholder="搜索片名 / 导演 / 标签…">
-          <select id="watchedYear"><option value="">全部年份</option></select>
-          <select id="watchedRating"><option value="">全部评分</option><option value="9">9.0+</option><option value="8">8.0+</option><option value="7">7.0+</option><option value="unrated">未评分</option></select>
-          <select id="watchedDirector"><option value="">全部导演</option></select>
-          <select id="watchedCountry"><option value="">全部国家/地区</option></select>
-          <select id="watchedSort"><option value="newest">最近观看</option><option value="oldest">最早观看</option><option value="ratingDesc">评分从高到低</option><option value="titleAsc">片名 A-Z</option></select>
+          <input id="watchedKeyword" aria-label="搜索观看记录" type="search" placeholder="搜索片名、标签或笔记">
+          <select id="watchedYear" aria-label="观看年份"><option value="">全部年份</option></select>
+          <select id="watchedRating" aria-label="个人评分"><option value="">全部评分</option><option value="9">9.0+</option><option value="8">8.0+</option><option value="7">7.0+</option><option value="unrated">未评分</option></select>
+          <select id="watchedDirector" aria-label="导演或主创"><option value="">全部导演</option></select>
+          <select id="watchedCountry" aria-label="国家或地区"><option value="">全部国家/地区</option></select>
+          <select id="watchedSort" aria-label="流水排序"><option value="newest">最近观看</option><option value="oldest">最早观看</option><option value="ratingDesc">评分从高到低</option><option value="titleAsc">片名 A-Z</option></select>
         </section>
         <div class="watched-layout">
           <section class="watched-feed">
-            <div class="watched-feed-head"><h3>观影时间流</h3><span id="watchedShownText">0 条记录</span></div>
+            <div class="watched-feed-head"><h3>观看记录</h3><span id="watchedShownText">0 条记录</span></div>
             <div id="watchedFeed"></div>
             <div class="watched-pagination"><span id="watchedPageText">第 1 / 1 页</span><div><button id="watchedPrev">‹ 上一页</button> <button id="watchedNext">下一页 ›</button></div></div>
           </section>
-          <aside class="watched-side">
-            <section class="watched-side-card"><div class="watched-side-head"><h3>今年的观影节奏</h3><span>按月</span></div><div class="watched-side-body"><div class="watched-bars" id="watchedMonthlyBars"></div></div></section>
-            <section class="watched-side-card"><div class="watched-side-head"><h3>评分分布</h3><span>本筛选结果</span></div><div class="watched-side-body"><div class="rating-dist" id="watchedRatingDist"></div></div></section>
-            <section class="watched-side-card"><div class="watched-side-head"><h3>重看的星星</h3><span>观看次数最多</span></div><div class="watched-side-body"><div class="rewatch-list" id="watchedRewatchList"></div></div></section>
-          </aside>
         </div>
       </div>
     </section>
 
 
-    <section id="statsView" class="page-view hidden" aria-label="统计分析">
+    <section id="statsView" class="page-view hidden" aria-label="观影分析">
       <div class="stats-shell">
         <section class="stats-hero">
           <div class="stats-title-row">
-            <div><div class="eyebrow">CINEMA CONSTELLATION · YEAR IN REVIEW</div><h2>统计分析 <span class="spark">✦</span></h2><p>把一年的观影记录连成星图，看见你的节奏、偏爱与重逢。</p></div>
-            <div class="stats-controls"><select id="statsYear"></select><button id="statsCopySummary">复制统计摘要</button></div>
+            <h2>观影分析</h2>
+            <div class="stats-controls"><select id="statsYear" aria-label="统计时间范围"></select><button id="statsCopySummary">复制统计摘要</button><button data-view-link="watched">观看流水</button></div>
           </div>
+          <div class="stats-empty" id="statsEmpty" hidden><h3 id="statsEmptyTitle"></h3><button id="statsRecord">记录观看</button><button id="statsShowAll">查看全部年份</button></div>
           <div class="stats-summary" id="statsSummary">
             <div class="stats-summary-card purple"><span>看过影视</span><b id="statsFilmCount">0</b></div>
             <div class="stats-summary-card"><span>电影</span><b id="statsMovieCount">0</b></div>
             <div class="stats-summary-card"><span>剧集</span><b id="statsTvCount">0</b></div>
             <div class="stats-summary-card"><span>观看次数</span><b id="statsSessionCount">0</b></div><div class="stats-summary-card"><span>剧集季标记</span><b id="statsSeasonMarks">0</b></div>
             <div class="stats-summary-card"><span>电影累计时长</span><b id="statsTotalHours">0h</b><small id="statsTotalHoursNote"></small></div>
-            <div class="stats-summary-card gold"><span>平均评分</span><b id="statsAvgRating">—</b></div>
-            <div class="stats-summary-card"><span>9分以上</span><b id="statsNinePlus">0</b></div>
+            <div class="stats-summary-card gold"><span>每次观看平均分</span><b id="statsAvgRating">—</b></div>
+            <div class="stats-summary-card"><span>曾评 9 分及以上</span><b id="statsNinePlus">0</b></div>
             <div class="stats-summary-card"><span>重看次数</span><b id="statsRewatch">0</b></div>
           </div>
           <button type="button" class="link-btn" id="statsMore" aria-controls="statsSummary" aria-expanded="false">展开其余 5 项</button>
@@ -447,12 +475,14 @@
           </section>
           <div class="stats-side">
             <section class="stats-card"><div class="stats-card-head"><h3>评分结构</h3><span id="statsRatedCount">0 条有评分记录</span></div><div class="stats-card-body"><div class="rating-donut-wrap"><div class="rating-donut" id="statsRatingDonut"><div class="rating-donut-center"><b id="statsDonutAvg">—</b><span>平均分</span></div></div><div class="donut-legend" id="statsRatingLegend"></div></div></div></section>
-            <section class="stats-card"><div class="stats-card-head"><h3 id="statsInsightsTitle">这一年的三个坐标</h3></div><div class="stats-card-body"><div class="stats-insight-grid" id="statsInsights"></div></div></section>
           </div>
 
-          <section class="stats-card full"><div class="stats-card-head"><h3>你的观影偏好</h3><span class="hidden" id="statsPreferenceNote"></span></div><div class="stats-card-body"><div class="stats-rank-grid"><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>导演 Top 5</h3></div><div class="rank-list" id="statsDirectors"></div></div><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>国家 / 地区 Top 5</h3></div><div class="rank-list" id="statsCountries"></div></div><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>类型 Top 5</h3></div><div class="rank-list" id="statsGenres"></div></div><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>我的标签 Top 5</h3></div><div class="rank-list" id="statsTags"></div></div></div></div></section>
+          <section class="stats-card full" id="statsHighlights"><div class="stats-card-head"><h3 id="statsInsightsTitle">观影习惯</h3></div>
+            <div class="stats-card-body"><div class="stats-insight-grid" id="statsInsights"></div></div>
+          </section>
+          <section class="stats-card full" id="statsRanks"><div class="stats-card-head"><h3>常看的导演与类型</h3><span id="statsPreferenceNote"></span></div><div class="stats-card-body"><div class="stats-rank-grid"><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>导演 Top 5</h3></div><div class="rank-list" id="statsDirectors"></div></div><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>国家 / 地区 Top 5</h3></div><div class="rank-list" id="statsCountries"></div></div><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>类型 Top 5</h3></div><div class="rank-list" id="statsGenres"></div></div><div><div class="stats-card-head" style="padding:0 0 10px;border:0"><h3>我的标签 Top 5</h3></div><div class="rank-list" id="statsTags"></div></div></div></div></section>
 
-          <section class="stats-card"><div class="stats-card-head"><h3 id="statsTopTitle">年度高分影视</h3><span class="hidden" id="statsTopNote"></span></div><div class="stats-card-body"><div class="stats-top-films" id="statsTopFilms"></div></div></section>
+          <section class="stats-card"><div class="stats-card-head"><h3 id="statsTopTitle">年度高分影视</h3><span id="statsTopNote"></span></div><div class="stats-card-body"><div class="stats-top-films" id="statsTopFilms"></div></div></section>
           <section class="stats-card"><div class="stats-card-head"><h3 id="statsSummaryTitle">年度影视摘要</h3></div><div class="stats-card-body"><div class="stats-summary-copy" id="statsSummaryCopy"></div></div></section>
         </div>
       </div>
@@ -464,7 +494,13 @@
         <section class="settings-hero">
           <div class="settings-title"><div class="eyebrow">OBSERVATORY SETTINGS · PERSONAL CINEMA</div><h2>设置与数据管理 <span class="spark">✦</span></h2><p>调整你的电影宇宙，也把每一次观看安全地留在本地。</p></div>
         </section>
-        <div class="settings-layout">
+        <div class="settings-sections" role="group" aria-label="设置分类">
+          <button type="button" data-section="profile" aria-pressed="true">个人资料</button>
+          <button type="button" data-section="appearance" aria-pressed="false">外观</button>
+          <button type="button" data-section="data" aria-pressed="false">数据管理</button>
+          <button type="button" data-section="tmdb" aria-pressed="false">服务</button>
+        </div>
+        <div class="settings-layout" data-active-section="profile">
           <div class="settings-stack">
             <section class="settings-card settings-card-profile">
               <div class="settings-card-head"><h3>个人资料 · 你的影视名片</h3></div>
@@ -481,7 +517,7 @@
               </div>
             </section>
             <section class="settings-card settings-card-appearance">
-              <div class="settings-card-head"><h3>外观 · 场景主题</h3></div>
+              <div class="settings-card-head"><h3>外观 · 更改后自动保存</h3></div>
               <div class="settings-card-body">
                 <div class="theme-presets" id="themePresets">
                   <button class="theme-preset" data-theme-preset="nebula"><div class="theme-swatch swatch-nebula"></div><b>星夜宇宙</b><small>经典 · 紫蓝与暖金</small></button>
@@ -491,7 +527,7 @@
                 </div>
                 <div class="setting-row"><div class="setting-copy"><b>自定义壁纸</b></div><div class="setting-control"><div class="settings-actions"><label class="settings-file-label">上传壁纸<input id="settingsWallpaperFile" type="file" accept="image/*"></label><button type="button" id="settingsWallpaperClear">清除</button></div></div></div>
                 <div id="settingsWallpaperPreview" class="wallpaper-preview-v2"><span>当前使用主题背景</span></div>
-                <div class="settings-actions"><button class="primary" id="settingsSaveAppearance" type="button">保存外观设置</button><button id="settingsResetAppearance" type="button">恢复默认主题</button></div>
+                <div class="settings-actions"><button id="settingsResetAppearance" type="button">恢复默认主题</button></div>
               </div>
             </section>
 
@@ -500,43 +536,22 @@
             <section class="settings-card settings-card-tmdb">
               <div class="settings-card-head"><h3>TMDb · 影视资料服务</h3></div>
               <div class="settings-card-body">
-                <div class="setting-row"><div class="setting-copy"><b>测试版资料服务</b><span>已通过服务端代理连接 TMDb，无需在浏览器填写 API Key。</span></div><div class="setting-control"><span class="douban-chip">● 已配置</span></div></div>
+                <div class="setting-row"><div class="setting-copy"><b>影片资料</b><span>已通过服务端代理连接 TMDb，无需在浏览器填写 API Key。</span></div><div class="setting-control"><span class="douban-chip">● 已配置</span></div></div>
                 <div class="setting-row"><div class="setting-copy"><b>资料语言</b></div><div class="setting-control"><select id="settingsTmdbLanguage"><option value="zh-CN">简体中文</option><option value="en-US">English</option><option value="ja-JP">日本語</option><option value="fr-FR">Français</option></select></div></div>
-                <div id="settingsTmdbStatus" class="tmdb-status">等待测试服务状态。</div>
-                <div class="settings-actions"><button id="settingsTestTmdb" type="button">测试连接</button><button id="settingsSelfTestTmdb" type="button">运行完整自检</button></div>
-              </div>
-            </section>
-
-            <section class="settings-card settings-card-douban">
-              <div class="settings-card-head"><h3>豆瓣片单 · 本地导入</h3></div>
-              <div class="settings-card-body">
-                <div class="data-note">支持导入豆瓣“想看 / 看过”HTML、CSV 或 JSON，文件仅在本地解析。</div>
-                <details class="douban-guide"><summary>查看批量导入图文教程 <span>4 步完成</span></summary><div class="douban-guide-steps">
-                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-browser"><i></i><i></i><i></i></div><div class="guide-screen"><b>豆瓣电影 · 我的主页</b><span class="guide-pill">看过</span><span class="guide-pill">想看</span><em>进入需要导出的片单列表</em></div></div><b>1. 打开豆瓣片单</b><p>在电脑浏览器进入豆瓣电影个人主页，打开“看过”或“想看”列表。</p></article>
-                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-save"><kbd>Ctrl</kbd><b>+</b><kbd>S</kbd><span>Mac：⌘ S</span></div><div class="guide-file">HTML</div></div><b>2. 每页保存为 HTML</b><p>在列表页按 Ctrl+S（Mac 按 ⌘S），保存网页。不要保存成截图或 PDF。</p></article>
-                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-pages"><span>01.html</span><span>02.html</span><span>03.html</span><b>…</b></div></div><b>3. 多页一起选择</b><p>片单有多页就逐页保存。回到这里一次选择全部 HTML 文件，可同时导入几十页。</p></article>
-                  <article class="douban-guide-step"><div class="douban-guide-visual"><div class="guide-drop">⇩<b>拖入全部文件</b><span>预览 → 导入 → TMDb 补全</span></div></div><b>4. 预览后导入</b><p>确认识别数量后点击“导入豆瓣片单”。重复导入会按豆瓣 ID 更新，不会重复堆叠。</p></article>
-                </div><div class="douban-guide-tip">提示：豆瓣“看过”的标记日期只会作为观看日期保存，不参与 TMDb 影片身份匹配。</div></details>
-                <div class="setting-row"><div class="setting-copy"><b>默认导入状态</b><span>无法识别时使用默认值。</span></div><div class="setting-control"><select id="settingsDoubanMode"><option value="auto">自动识别</option><option value="watched">看过 → 已观看</option><option value="want">想看 → 想看</option></select></div></div>
-                <div class="setting-row"><div class="setting-copy"><b>导入后补全 TMDb</b></div><div class="setting-control"><button type="button" class="switch on" id="settingsDoubanAutoTmdb" aria-label="切换导入后 TMDb 补全"><i></i></button></div></div>
-                <div class="setting-row"><div class="setting-copy"><b>同步“看过”标记时间为观看时间</b><span>将豆瓣“看过”日期同步为观看日期。</span></div><div class="setting-control"><button type="button" class="switch on" id="settingsDoubanSyncWatchDate" aria-label="切换豆瓣观看时间同步"><i></i></button></div></div>
-                <label class="douban-drop" id="settingsDoubanDrop"><b>拖入 / 选择豆瓣片单文件</b><span>HTML / CSV / JSON，可多选</span><input id="settingsDoubanFiles" type="file" multiple accept="text/html,.html,.htm,text/csv,.csv,application/json,.json" hidden></label>
-                <div class="douban-file-list" id="settingsDoubanFileList"></div>
-                <div class="douban-import-meta"><span class="douban-chip" id="settingsDoubanLast">尚未导入</span></div>
-                <div id="settingsDoubanStatus" class="douban-status">请选择文件后开始导入。</div>
-                <div class="settings-actions"><button class="primary" id="settingsDoubanImport" type="button">导入豆瓣片单</button><button id="settingsDoubanClear" type="button">清空所选文件</button></div>
+                <details class="service-checks"><summary>连接测试与故障诊断</summary><div id="settingsTmdbStatus" class="tmdb-status">等待测试服务状态。</div>
+                <div class="settings-actions"><button id="settingsTestTmdb" type="button">测试连接</button><button id="settingsSelfTestTmdb" type="button">运行完整自检</button></div></details>
               </div>
             </section>
 
             <section class="settings-card settings-card-data">
               <div class="settings-card-head"><h3>数据 · 导入与导出</h3></div>
               <div class="settings-card-body">
-                <div class="data-note">JSON 用于完整备份；CSV 用于表格整理。</div><div class="data-note" id="settingsStorageCopy" style="margin-top:8px">当前本地数据约 — · 建议定期导出完整备份。</div>
+                <div class="data-note">完整备份保存观影记录、计划和设置，CSV 适合用表格编辑影片资料。</div><div class="data-note" id="settingsStorageCopy" style="margin-top:8px">当前本地数据约 — · 建议定期导出完整备份。</div>
                 <div class="settings-actions">
                   <button class="primary" id="settingsExportJson" type="button">导出完整 JSON</button>
-                  <label class="settings-file-label">导入完整 JSON<input id="settingsImportJson" type="file" accept="application/json,.json"></label>
+                  <label class="settings-file-label">从备份恢复或合并<input id="settingsImportJson" type="file" accept="application/json,.json"></label>
                   <button id="settingsExportCsv" type="button">导出影视库 CSV</button>
-                  <label class="settings-file-label">导入影视库 CSV<input id="settingsImportCsv" type="file" accept="text/csv,.csv"></label>
+                  <button type="button" data-view-link="match">前往导入片单</button>
                 </div>
               </div>
             </section>
@@ -549,43 +564,35 @@
   </main>
 </div>
 
-<dialog class="movie-modal batch-tmdb-modal" id="batchTmdbDialog">
-  <div class="modal-head"><div><div class="eyebrow">BATCH METADATA COMPLETION</div><h3>TMDb 批量补全</h3></div><button type="button" id="batchTmdbClose">×</button></div>
-  <div class="modal-body">
-    <p class="batch-tmdb-intro">仅补全缺失资料，不覆盖个人评分、标签、短评和观看记录。</p>
-    <div class="batch-tmdb-progress-box">
-      <div class="batch-tmdb-progress-head"><b id="batchTmdbProgressText">尚未开始</b><span id="batchTmdbProgressPct">0%</span></div>
-      <div class="batch-tmdb-progress-track"><i id="batchTmdbProgressBar"></i></div>
-    </div>
-    <div class="batch-tmdb-summary" id="batchTmdbSummary"></div>
-    <div class="batch-tmdb-pending-title">待确认 / 未匹配</div>
-    <div class="batch-tmdb-pending" id="batchTmdbPending"><div class="batch-tmdb-empty">完成扫描后，有歧义的影视作品会出现在这里。</div></div>
-  </div>
-  <div class="modal-foot"><button type="button" id="batchTmdbStop">停止</button><button class="save" type="button" id="batchTmdbDone">完成</button></div>
-</dialog>
-
 <dialog class="movie-modal" id="bulkAddTitlesDialog">
   <div class="modal-head"><div><div class="eyebrow">BULK TITLE IMPORT</div><h3>批量添加片名</h3></div><button class="modal-close" type="button" id="bulkAddTitlesClose">×</button></div>
-  <div class="modal-body"><div class="data-note">每行一部影视。支持“中文名 / 外文原名”和带序号片单；已存在作品自动跳过。点击自动匹配后，唯一精确结果会直接关联 TMDb 并新增，歧义结果才进入待确认。</div>
+  <div class="modal-body"><div class="data-note">每行一部影视。支持“中文名 / 外文原名”和带序号的片单。重复影片会跳过。</div>
     <textarea id="bulkAddTitlesText" class="bulk-title-textarea" placeholder="爱乐之城 / La La Land&#10;爆裂鼓手 / Whiplash&#10;花样年华&#10;1. 公民凯恩"></textarea>
-    <div id="bulkAddTitlesStatus" class="tmdb-status">粘贴片名后即可批量匹配；不会使用年份或观看日期参与自动确认。</div></div>
-  <div class="modal-foot"><button type="button" id="bulkAddTitlesCancel">取消</button><button type="button" id="bulkAddTitlesOnly">只添加不匹配</button><button class="save" type="button" id="bulkAddTitlesMatch">自动匹配并新增</button></div>
+    <div id="bulkAddTitlesStatus" class="tmdb-status">粘贴片名后预览新增和重复数量。</div></div>
+  <div class="modal-foot"><button type="button" id="bulkAddTitlesCancel">取消</button><button type="button" id="bulkAddTitlesOnly">预览并仅导入</button><button class="save" type="button" id="bulkAddTitlesMatch">预览并自动补全</button></div>
 </dialog>
 
 <dialog class="movie-modal" id="movieModal">
   <form method="dialog" id="movieForm">
     <div class="modal-head"><h3 id="movieModalTitle">添加影视</h3><button class="modal-close" type="button" id="movieModalClose">×</button></div>
     <div class="modal-body"><div class="modal-grid">
+      <div class="modal-field wide"><label>片名</label><input id="movieTitleInput" required placeholder="电影或剧集名称"></div>
+      <div class="modal-field"><label>年份</label><input id="movieYearInput" type="number" min="1888" max="2100"></div>
+      <div class="modal-field"><label>作品类型</label><select id="movieMediaTypeInput"><option value="movie">电影</option><option value="tv">剧集</option></select></div>
+      <div class="modal-field"><label>观看状态</label><select id="movieStatusInput"></select></div>
+      <label class="modal-field movie-flag"><span><input type="checkbox" id="movieWantInput"> 加入想看</span></label>
+      <div class="modal-field" id="movieWatchDateField" hidden><label for="movieWatchDate">观看日期（不记得可留空）</label><input type="date" id="movieWatchDate"></div>
+      <div id="movieProgress" class="modal-grid" hidden>
+        <div class="modal-field"><label for="movieSeason">看到第几季</label><input type="number" min="1" id="movieSeason" placeholder="季"></div>
+        <div class="modal-field"><label for="movieEpisode">看到第几集</label><input type="number" min="1" id="movieEpisode" placeholder="集"></div>
+      </div>
+      <details class="supplement" id="movieExtras"><summary>补充资料与评分</summary><div class="modal-grid">
       <div class="tmdb-search-box">
         <div class="tmdb-search-row"><div class="modal-field"><label>TMDb 搜索</label><input id="tmdbMovieQuery" placeholder="输入中文名、原名或英文名"></div><button id="tmdbMovieSearchBtn" type="button">搜索 TMDb</button></div>
-        <div class="tmdb-search-help">首次在 <b>设置 → TMDb</b> 填写并保存一次即可。</div>
         <div id="tmdbMovieSearchState" class="tmdb-search-state"></div>
         <div id="tmdbMovieResults" class="tmdb-results hidden"></div>
       </div>
-      <div class="modal-field"><label>作品类型</label><select id="movieMediaTypeInput"><option value="movie">电影</option><option value="tv">剧集</option></select></div>
-      <div class="modal-field wide"><label>片名（中文资料语言下优先中文）</label><input id="movieTitleInput" required placeholder="电影或剧集名称"></div>
       <div class="modal-field wide"><label>原名</label><input id="movieOriginalTitleInput" placeholder="Original title"></div>
-      <div class="modal-field"><label>年份</label><input id="movieYearInput" type="number" min="1888" max="2100"></div>
       <div class="modal-field"><label id="movieReleaseDateLabel">上映日期</label><input id="movieReleaseDateInput" type="date"></div>
       <div class="modal-field tv-extra hidden"><label>完结 / 最近播出</label><input id="movieLastAirDateInput" type="date"></div>
       <div class="modal-field"><label id="movieRuntimeLabel">时长（分钟）</label><input id="movieRuntimeInput" type="number" min="1"></div>
@@ -596,11 +603,11 @@
       <div class="modal-field"><label id="movieCreatorInputLabel">导演</label><input id="movieDirectorInput" placeholder="多个主创用 / 分隔"></div>
       <div class="modal-field"><label>国家/地区</label><input id="movieCountryInput" placeholder="多个国家用 / 分隔"></div>
       <div class="modal-field wide"><label>类型</label><input id="movieGenresInput" placeholder="剧情 / 爱情 / 科幻…"></div>
-      <div class="modal-field"><label>状态</label><select id="movieStatusInput"></select></div>
-      <div class="modal-field"><label>我的评分</label><input id="movieRatingInput" type="number" min="0" max="10" step="0.1" placeholder="0 - 10"></div>
+      <div class="modal-field"><label for="movieRatingInput">我的评分（同步最近一次观看）</label><input id="movieRatingInput" type="number" min="0.1" max="10" step="0.1" placeholder="留空为未评分"></div>
       <div class="modal-field wide"><label>标签</label><input id="movieTagsInput" placeholder="如：成长 / 女性叙事 / 黑色幽默"></div>
-      <div class="modal-field wide"><label>剧情简介</label><textarea id="movieOverviewInput" placeholder="TMDb 补全后会自动写入；也可以手动修改。"></textarea></div>
+      <div class="modal-field wide"><label>剧情简介</label><textarea id="movieOverviewInput" placeholder="TMDb 补全后会自动写入，也可以手动修改。"></textarea></div>
       <div class="modal-field wide"><label>海报 URL（可选）</label><input id="moviePosterInput" type="url" placeholder="https://..."></div>
+      </div></details>
     </div></div>
     <div class="modal-foot"><button type="button" class="delete hidden" id="movieDeleteBtn">删除作品</button><button type="button" id="movieCancelBtn">取消</button><button class="save" value="default" type="submit">保存</button></div>
   </form>
@@ -610,21 +617,38 @@
   <form method="dialog" id="watchForm">
     <div class="modal-head"><h3>记录一次观看</h3><button class="modal-close" type="button" id="watchModalClose">×</button></div>
     <div class="modal-body"><div class="modal-grid">
-      <div class="modal-field"><label>观看日期</label><input id="watchDateInput" type="date" required></div>
-      <div class="modal-field"><label>本次评分</label><input id="watchRatingInput" type="number" min="0" max="10" step="0.1" placeholder="0 - 10"></div>
+      <div class="modal-field"><label for="watchDateInput">观看日期（不记得可留空）</label><input id="watchDateInput" type="date"></div>
+      <div class="modal-field"><label for="watchRatingInput">本次评分</label><input id="watchRatingInput" type="number" min="0.1" max="10" step="0.1" placeholder="留空为未评分"></div>
       <div class="modal-field wide"><label>观影场景 / 影院</label><input id="watchVenueInput" placeholder="例如：IMAX / 家中 / 资料馆"></div>
-      <div class="modal-field wide"><label>本次记录</label><input id="watchNoteInput" placeholder="一句话记下这次观看的感受"></div>
+      <div class="modal-field wide"><label for="watchNoteInput">本次记录</label><textarea id="watchNoteInput" rows="8" placeholder="记录你的感受"></textarea></div>
     </div></div>
     <div class="modal-foot"><button type="button" id="watchCancelBtn">取消</button><button class="save" value="default" type="submit">保存观看记录</button></div>
   </form>
 </dialog>
 
+<dialog class="movie-modal" id="importReview" aria-labelledby="importReviewTitle">
+  <form method="dialog" id="importReviewForm">
+    <div class="modal-head"><h3 id="importReviewTitle">预览片单</h3><button class="modal-close" type="button" id="importCancelTop" aria-label="关闭">×</button></div>
+    <div class="modal-body">
+      <div class="modal-field" id="importModeField"><label for="importMode">导入方式</label>
+        <select id="importMode"><option value="merge">合并新影片，保留已有资料</option><option value="restore">恢复整份备份，替换当前片库及设置</option></select>
+      </div>
+      <p id="importSummary" aria-live="polite"></p>
+      <p id="importChanges"></p><p id="importSamples"></p><p id="importWarning"></p>
+      <details id="importConflicts"><summary>查看跳过的影片</summary><p></p></details>
+      <button type="button" id="importBackup" class="secondary" hidden>下载当前片库备份</button>
+      <label id="importConsentField" hidden><input type="checkbox" id="importConsent" disabled> 我已保存备份，确认替换当前片库和设置</label>
+      <p role="alert" id="importError"></p>
+    </div>
+    <div class="modal-foot"><button type="button" id="importCancel">取消</button><button id="importAccept" class="save" type="submit">确认合并</button></div>
+  </form>
+</dialog>
 <dialog class="library-warning" id="libraryWarningDialog">
   <div class="library-warning-body">
-    <div class="library-warning-kicker">REMOVE FROM LIBRARY</div>
+    <div class="library-warning-kicker">观看记录</div>
     <h3 id="libraryWarningTitle">从影视库移除？</h3>
     <p id="libraryWarningCopy"></p>
-    <div class="library-warning-actions"><button type="button" id="libraryWarningCancel">取消</button><button type="button" class="danger" id="libraryWarningConfirm">确认移除</button></div>
+    <div class="library-warning-actions"><button type="button" id="libraryWarningCancel">取消</button><button type="button" class="danger" id="libraryWarningConfirm">确认清空</button></div>
   </div>
 </dialog>
 
@@ -660,6 +684,8 @@
   <form method="dialog" id="radarImportForm">
     <div class="modal-head"><div><div class="eyebrow">RADAR DATA BRIDGE</div><h3>导入电影雷达</h3></div><button type="button" class="modal-close" id="radarImportClose">×</button></div>
     <div class="modal-body">
+      <label for="radarImportText">粘贴影片数组，可附来源、简介和上映日期。</label>
+      <pre class="radar-import-example">[{"title":"片名","source":"朋友推荐","overview":"剧情简介","releaseDate":"2026-08-01"}]</pre>
       <textarea id="radarImportText" class="radar-import-text" placeholder="粘贴雷达 JSON…"></textarea>
     </div>
     <div class="modal-foot"><button type="button" id="radarImportCancel">取消</button><button class="save" type="submit">导入雷达</button></div>
@@ -678,41 +704,44 @@
 </dialog>
 
 <div class="toast" id="toast"></div>
-<script src="public-config-v1.js?v=20260909-a05"></script>
-<script src="app-constants-v1.js?v=20260827-nature2"></script>
-<script src="app-core-utils-v1.js?v=20260822-1200"></script>
-<script src="app-douban-import-v1.js?v=20260822-2500"></script>
-<script src="app-state-storage-v1.js?v=8446714b9b83"></script>
-<script src="app-domain-model-v1.js?v=20261001-association"></script>
-<script src="app-router-v1.js?v=20261226-cross-device"></script>
-<script src="app-plan-model-v1.js?v=20260822-1500"></script>
-<script src="app-tmdb-client-v1.js?v=20260909-a05"></script>
-<script src="app-tmdb-match-v1.js?v=20260822-2400"></script>
-<script src="app-library-model-v1.js?v=20260822-2015"></script>
-<script src="app-detail-model-v1.js?v=20260822-1600"></script>
-<script src="verified-quotes-v1.js?v=20260822-1200"></script>
-<script src="score-cache-policy-v1.js?v=20261001-score"></script>
-<script src="public-score-service-v1.js?v=20261001-association"></script>
-<script src="home-plan-full-list-v1.js?v=20261226-cross-device"></script>
+<script src="public-config-v1.js?v=7c3cbbb6214f"></script>
+<script src="app-constants-v1.js?v=20c61a3a0992"></script>
+<script src="app-core-utils-v1.js?v=37837b55c5c0"></script>
+<script src="app-douban-import-v1.js?v=5b302d688ec5"></script>
+<script src="app-state-storage-v1.js?v=8e85fabf660c"></script>
+<script src="app-domain-model-v1.js?v=9619a9f9ab19"></script>
+<script src="app-router-v1.js?v=0f61912dcacf"></script>
+<script src="app-stats-model-v1.js?v=63ae98b96a96"></script>
+<script src="app-plan-model-v1.js?v=604fba29f817"></script>
+<script src="app-tmdb-client-v1.js?v=ca3793429a59"></script>
+<script src="app-tmdb-match-v1.js?v=ca21c1800360"></script>
+<script src="app-library-model-v1.js?v=49fb1bcf3bbb"></script>
+<script src="app-import-model-v1.js?v=cffeaf0e6671"></script>
+<script src="app-detail-model-v1.js?v=15b8ecba634a"></script>
+<script src="verified-quotes-v1.js?v=168a8902ff08"></script>
+<script src="score-cache-policy-v1.js?v=5b6c3b84f0eb"></script>
+<script src="public-score-service-v1.js?v=a490f167f4e3"></script>
+<script src="home-month-insight-v2.js?v=dbe77360496f"></script>
+<script src="home-plan-full-list-v1.js?v=b870ebd06a6a"></script>
 <script src="features/shared.js?v=082f45895df1"></script>
 <script src="features/scores.js?v=86e76f5dac64"></script>
 <script src="features/queue.js?v=a9fcfba5e2ec"></script>
-<script src="features/tmdb.js?v=bdcfbcfb5753"></script>
+<script src="features/tmdb.js?v=03a59f420535"></script>
 <script src="features/quotes.js?v=538ab46935de"></script>
 <script src="features/layout.js?v=8691d5ccaa19"></script>
-<script src="features/library.js?v=140cc3a731b2"></script>
-<script src="features/editor.js?v=cedabdb207d0"></script>
-<script src="features/matching.js?v=ba506041c88a"></script>
-<script src="features/bulk.js?v=c0a53c4367d1"></script>
-<script src="features/plan.js?v=d0fc064a80f6"></script>
-<script src="features/stats.js?v=53a16ef361ea"></script>
-<script src="features/detail.js?v=59d34770f035"></script>
-<script src="features/watched.js?v=c16aabe1e496"></script>
-<script src="features/radar.js?v=aedd42d42cfd"></script>
-<script src="features/home.js?v=f68d00a23dd3"></script>
-<script src="features/settings.js?v=4ae88019fdfa"></script>
-<script src="features/imports.js?v=ed8aa14915e2"></script>
-<script src="app-main-v1.js?v=a2428ac4dece"></script>
-<script src="content-center-runtime-v1.js?v=b1e3de671fee"></script>
+<script src="features/library.js?v=e52f5441915a"></script>
+<script src="features/editor.js?v=4fd4b8e8711f"></script>
+<script src="features/matching.js?v=12842441e03e"></script>
+<script src="features/bulk.js?v=70bf9da67662"></script>
+<script src="features/plan.js?v=d75fae747bc3"></script>
+<script src="features/stats.js?v=8a7c8f9c5f07"></script>
+<script src="features/detail.js?v=207cd67b870f"></script>
+<script src="features/watched.js?v=70cab4cb3c8f"></script>
+<script src="features/radar.js?v=b0455f09df0b"></script>
+<script src="features/home.js?v=ab644d93fc27"></script>
+<script src="features/settings.js?v=a8fcbdf30029"></script>
+<script src="features/imports.js?v=46b21e899e65"></script>
+<script src="app-main-v1.js?v=34f54a6fba26"></script>
+<script src="content-center-runtime-v1.js?v=522179fb470b"></script>
 </body>
 </html>

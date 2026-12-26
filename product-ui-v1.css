@@ -1,0 +1,307 @@
+/* Shared interaction patterns. Keep the four theme palettes and user text sizes. */
+html.cineverse-app body :is(#homeView,#libraryView,#detailView,#matchView,#planView,#statsView,#radarView,#watchedView,#settingsView,dialog) [hidden],
+html.cineverse-app body .page-view[hidden] {display:none!important}
+html.cineverse-app :is(.welcome-paths,.account-links,.settings-sections,.library-quick,.import-paths,.history-links,.stats-empty,.compact-dialog,.service-checks,.feedback-more) :is(button,select,a),
+#globalSearchGo,#globalTmdbSearchDrop .cv-global-search-footer button {
+  min-height:42px; padding:8px 14px; border-radius:12px; color:var(--ui-fg); background:var(--ui-surface);
+  border:1px solid var(--line); font:inherit; font-size:var(--text-control); line-height:1.45;
+  white-space:normal; cursor:pointer; text-decoration:none
+}
+html.cineverse-app :is(.account-links,.settings-sections,.library-quick,.import-paths,.history-links,.welcome-paths) :is(button,a):is([aria-pressed="true"],:hover),
+#globalSearchGo:hover {background:var(--ui-tint);border-color:var(--ui-action);color:var(--ui-action)}
+html.cineverse-app :is(.settings-sections,.account-links,.library-quick,.quick-options,.import-paths,.history-links,.library-import-tools) {
+  display:flex; flex-wrap:wrap; gap:8px; align-items:center; min-width:0
+}
+html.cineverse-app :is(.compact-dialog,#importReview,#movieModal) {width:min(94vw,720px);max-height:90dvh;overflow:auto}
+html.cineverse-app :is(#batchWatchDialog,#importReview) {width:min(94vw,560px)}
+html.cineverse-app :is(.supplement,.feedback-more,.service-checks,#importReview, .task-tools,.import-options) summary {
+  padding:12px 0; cursor:pointer; font-weight:600; color:var(--ui-action)
+}
+html.cineverse-app :is(.compact-dialog,#importReview) :is(p,label) {color:var(--ui-fg);line-height:1.65;overflow-wrap:anywhere}
+html.cineverse-app :is(#importConsentField,.logout-choice,.movie-flag>span) {
+  display:flex;gap:10px;align-items:flex-start;cursor:pointer;line-height:1.6
+}
+html.cineverse-app :is(#importConsent,#clearOnLogout,#movieWantInput) {
+  flex:none;min-width:20px;width:20px;height:20px;min-height:0;accent-color:var(--ui-action);margin:4px 0
+}
+#importReview #importBackup {margin:0 0 12px;padding:10px 16px;border-radius:12px;min-height:44px;font:inherit;color:var(--ui-action);background:var(--ui-surface);border:1px solid currentColor;cursor:pointer}
+#importReview #importError:not(:empty), #importReview #importConsentField {color:var(--ui-danger)}
+#importReview #importWarning:empty,#importReview #importError:empty {display:none}
+#movieForm :is(.supplement,#movieProgress) {grid-column:1/-1; min-width:0}
+#movieForm .movie-flag {justify-content:center}
+#movieForm .supplement {border-top:1px solid var(--line)}
+#movieAccountDialog .account-links {padding:16px 22px 0}
+#movieAccountDialog .account-links>* {flex:auto;text-align:center}
+#movieAccountDialog .movie-account-kicker, #movieAccountDialog .movie-account-head p,
+.cineverse-app .page-view .eyebrow {display:none}
+html.cineverse-app #settingsView .settings-layout {display:block!important;max-width:1100px;margin:auto}
+html.cineverse-app #settingsView .settings-stack {display:contents!important}
+#settingsView .settings-sections {max-width:1100px;margin:0 auto 16px}
+#settingsView .settings-sections button {flex:1 0 auto}
+#settingsView .settings-layout:not([data-active-section="profile"]) .settings-card-profile,
+#settingsView .settings-layout:not([data-active-section="appearance"]) .settings-card-appearance,
+#settingsView .settings-layout:not([data-active-section="data"]) .settings-card-data,
+#settingsView .settings-layout:not([data-active-section="tmdb"]) .settings-card-tmdb {display:none!important}
+#settingsView .settings-footer-note {display:none}
+#settingsView .settings-layout .settings-card {width:100%;margin-block:10px}
+#settingsView .settings-card-body {min-width:0}
+#settingsView .service-checks {border-top:1px solid var(--line)}
+html.cineverse-app #homeView.compact-home:not(.hidden) {
+  display:flex!important;flex-direction:column;justify-content:flex-start;gap:18px;height:auto;min-height:0;overflow:visible
+}
+html.cineverse-app #homeView.compact-home :is(.home-top-grid,.home-triple) {flex:none;height:auto;min-height:0}
+html.cineverse-app #homeView.compact-home .home-triple:not([hidden]) {
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,430px),1fr));grid-template-rows:auto;grid-template-areas:none;gap:16px
+}
+html.cineverse-app #homeView.compact-home .home-top-grid[data-panels="1"] {grid-template-columns:minmax(0,1fr);grid-template-areas:none}
+html.cineverse-app #homeView.compact-home :is(.home-top-grid[data-panels="1"],.home-triple)>.panel {grid-area:auto!important;min-height:0;height:auto}
+#homeView.welcome .hero {display:block;padding:24px}
+#homeView .welcome-paths {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+#homeView .welcome-paths button {display:grid;gap:10px;text-align:left;border-radius:20px;padding:clamp(20px,2.2vw,42px);align-content:center}
+#homeView .welcome-paths b {font-size:var(--text-card);color:var(--ui-fg)}
+#homeView .welcome-paths span {color:var(--ui-note)}
+#homeView .welcome-paths button:first-child {border-color:var(--ui-action)}
+html.cineverse-app .topbar .cv-global-search-wrap>.search {display:flex;align-items:center;gap:6px;padding:3px 4px 3px 12px}
+html.cineverse-app .topbar .search #globalSearch {min-width:0;flex:1}
+#globalSearchGo {flex:none;min-height:38px;border-radius:10px;color:var(--ui-action);font-weight:600}
+#globalTmdbSearchDrop .search-group {display:block;padding:10px 12px 6px;color:var(--ui-note)}
+#globalTmdbSearchDrop .cv-global-search-footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#globalTmdbSearchDrop .cv-global-search-footer button {flex:none}
+#globalTmdbSearchDrop .cv-global-search-actions {display:flex;flex-wrap:wrap}
+#libraryView .library-tools .library-filter-top {grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:10px}
+#libraryView .library-tools .filter-operation-cell {grid-column:1/-1;grid-row:2}
+#libraryView .filter-operation-cell .filter-operation-row {display:flex;flex-wrap:wrap;gap:8px}
+#libraryView .library-filter-top .library-filter-toggle {grid-column:2;grid-row:1}
+#libraryView .library-quick {margin-top:10px;gap:6px}
+#libraryView .library-quick .quick-options {flex:auto;gap:6px}
+#libraryView .library-quick :is(select,button) {padding:7px 12px}
+#libraryView .lib-card-toolbar .lib-watched-status {white-space:normal;min-width:0;overflow-wrap:anywhere;line-height:1.5;color:var(--ui-note)}
+#libraryPending {font-size:var(--text-caption);color:var(--ui-action)}
+html.cineverse-app #detailView .detail-score.unrated {font-size:var(--text-card);line-height:1.4}
+#detailView .detail-score.unrated :is(small,#detailPublicStars) {display:none}
+#detailProgress {margin:10px 0 0;padding:8px 0}
+#clearWatchMenu {position:relative;justify-self:end;grid-column:3;grid-row:1}
+#clearWatchMenu summary {cursor:pointer;color:var(--ui-note);padding:10px}
+#clearWatchRecords {position:absolute;right:0;top:100%;z-index:3;padding:10px 16px;background:var(--ui-surface);color:var(--ui-danger);border:1px solid var(--line);border-radius:12px;white-space:nowrap}
+#detailView .detail-section-head h3 {grid-column:1/3;grid-row:1;text-align:left}
+#planView .plan-row-actions {flex-wrap:wrap}
+@media(max-width:680px) {
+  html.cineverse-app .sidebar .nav {grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  html.cineverse-app body .topbar {gap:8px!important}
+  .topbar .search>span {display:none}
+  #globalSearchGo {padding-inline:9px}
+  #globalTmdbSearchDrop .cv-global-search-actions {grid-column:1/-1;width:100%;gap:6px}
+  #globalTmdbSearchDrop .cv-global-search-actions button {flex:1;min-width:0;min-height:42px;padding:5px 3px}
+  #homeView .welcome-paths {gap:10px}
+  #settingsView .settings-sections {display:grid;grid-template-columns:1fr 1fr}
+  #libraryView .library-quick {display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #libraryView .library-quick .quick-options {grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #libraryView .library-quick :is(button,select) {width:100%;min-width:0;padding:6px 3px;min-height:42px}
+  #libraryView .library-more-row {flex-wrap:wrap}
+  #libraryView .library-import-tools {margin-right:auto}
+  #libraryView .library-quick #favoriteFilterBtn {display:block!important}
+  #movieForm .modal-grid {grid-template-columns:minmax(0,1fr)}
+  #movieForm .modal-field {min-width:0}
+  #movieForm .tmdb-search-row {grid-template-columns:minmax(0,1fr)}
+}
+
+#matchView .match-shell .match-hero {height:auto;overflow:visible;min-width:0}
+#matchView .match-hero .match-hero-row {display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#matchView .match-hero .match-title h2 {margin:0}
+#matchView .import-paths {margin:18px 0 12px}
+#matchView .import-paths button {flex:1 0 auto}
+#matchView #doubanPanel {border:0;background:none;box-shadow:none;margin:0;padding:0}
+#matchView #doubanPanel .settings-card-head,#matchView #doubanPanel .data-note {display:none}
+#matchView #doubanPanel .settings-card-body {padding:0;gap:4px}
+#matchView #doubanPanel .douban-guide {margin:0;max-width:100%}
+#matchView #doubanPanel .douban-drop {display:grid;place-items:center;min-height:110px;cursor:pointer;background:var(--ui-surface);color:var(--ui-fg);border:1px dashed var(--ui-action);border-radius:14px;margin:12px 0}
+#matchView #doubanPanel .douban-drop span {color:var(--ui-note)}
+#matchView #doubanPanel .settings-actions {display:flex;gap:12px;flex-wrap:wrap}
+#matchView #doubanPanel :is(.setting-copy,.setting-row,.setting-control) {min-width:0}
+#matchView #doubanPanel .douban-status {min-height:0;overflow-wrap:anywhere;white-space:normal;color:var(--ui-note)}
+#matchView #doubanPanel .douban-file {overflow-wrap:anywhere;white-space:normal}
+#matchView .tasks h3 {margin:0;line-height:1.5;font-size:var(--text-card)}
+#matchView #matchMore {display:inline-flex;align-items:center;justify-content:center;min-height:44px}
+#matchView:not(.show-scan-details) :is(#matchStats,#matchExtraActions,#matchLastScan) {display:none!important}
+#matchView #matchExtraActions {display:contents}
+#matchView .tasks .match-actions {display:flex;gap:8px;flex-wrap:wrap;width:auto}
+#matchView .match-actions button {width:auto}
+#matchView .match-lastscan {margin-block:10px}
+#matchView #settingsImportCsv {width:100%;min-width:0;color:var(--ui-fg)}
+#matchView #importResult {margin-bottom:0;color:var(--ui-good)}
+@media(max-width:680px) {
+  #matchView .import-paths {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #matchView .import-paths button {padding:6px 2px;min-width:0}
+  #matchView .match-hero-row .match-title {min-width:0}
+  #matchView .match-hero-row .match-title h2 {font-size:1.38rem}
+  #matchView .tasks .match-actions button {flex:1 0 auto;padding:6px 9px}
+  #matchView #doubanPanel .setting-row {display:flex;flex-wrap:wrap;gap:8px}
+  #matchView #doubanPanel .setting-control {flex:0 0 auto}
+}
+
+/* Discovery has no secondary score / strength panel. */
+html.cineverse-app #radarView .radar-layout {display:block;min-width:0}
+#radarView .radar-title-row,#radarView .radar-hero-actions {flex-wrap:wrap;align-items:center;gap:10px}
+#radarView .radar-counts {display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;color:var(--ui-note);line-height:1.6;margin:12px 0 0;font-size:var(--text-body)}
+#radarView .radar-controls .radar-filter-row {grid-template-columns:minmax(0,1fr) auto}
+#radarView .radar-controls .radar-tabs {display:flex;flex-wrap:wrap;overflow:visible}
+#radarView .radar-tab {min-height:42px;white-space:normal}
+#radarView summary {padding:9px 4px;cursor:pointer;color:var(--ui-action);line-height:1.5}
+#radarImportDialog .radar-import-example {white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ui-note);font-size:var(--text-caption)}
+html.cineverse-app body #radarView .radar-page-grid {
+  grid-template-columns:repeat(auto-fill,minmax(min(100%,clamp(325px,25vw,530px)),1fr));align-items:start
+}
+#radarView .radar-result-card {
+  display:grid;grid-template-columns:clamp(90px,32%,180px) minmax(0,1fr);
+  gap:6px 12px;align-items:start;padding:14px;min-height:0;overflow-wrap:anywhere
+}
+#radarView .radar-result-card.ignored {opacity:1;filter:saturate(.5)}
+#radarView .radar-result-body {display:contents}
+#radarView .radar-result-poster {grid-column:1;grid-row:1/4;width:100%;height:auto;border-radius:10px;cursor:pointer}
+#radarView .radar-result-poster:after {content:none}
+#radarView .radar-result-body :is(.radar-result-title,.radar-result-meta) {
+  grid-column:2;white-space:normal;display:block;line-height:1.45;overflow-wrap:anywhere;min-height:0;height:auto;margin:0
+}
+#radarView .radar-result-title {font-size:var(--text-card);font-weight:700}
+#radarView .radar-rating {display:block;font-weight:600;color:var(--ui-fg);margin-top:5px}
+#radarView :is(.discovery-reason,.radar-more,.radar-card-actions) {grid-column:1/-1;margin:4px 0 0;line-height:1.55}
+#radarView .discovery-reason {color:var(--ui-note)}
+#radarView .radar-overview {margin:0;color:var(--ui-fg)}
+#radarView .radar-card-actions {grid-template-columns:repeat(2,minmax(0,1fr)) auto}
+#radarView .radar-card-actions button {min-height:44px;color:var(--ui-fg);padding:6px 8px;line-height:1.5;white-space:normal}
+#radarView .radar-card-actions button:first-child {color:var(--ui-action);font-weight:600}
+#radarView .radar-card-actions .wide {grid-column:auto;color:var(--ui-note)}
+#homeView .poster[role="link"] {cursor:pointer}
+@media(max-width:680px) {
+  #radarView .radar-controls .radar-filter-row {grid-template-columns:1fr}
+  #radarView .radar-result-card {gap:6px 10px;padding:10px}
+  #radarView .radar-card-actions button {padding:6px 4px}
+  #radarView .radar-controls .radar-tabs {gap:6px}
+  #radarView .radar-tab {padding:6px 9px;flex:auto}
+}
+
+/* Analysis and watch log share a page-level scroll, including at wide breakpoints. */
+#statsView .stats-title-row,#watchedView .watched-title-row {gap:12px;align-items:center;flex-wrap:wrap}
+#statsView .stats-title-row h2,#watchedView .watched-title-row h2 {margin:0}
+#statsView .stats-controls,#watchedView .watched-actions {display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#statsView .stats-controls :is(button,select),#watchedView :is(button,input,select) {min-height:44px;max-width:100%;min-width:0}
+#statsView .stats-empty h3 {margin:0 0 18px;color:var(--ui-fg);font-size:var(--text-card);line-height:1.6}
+#statsView .stats-card-head {flex-wrap:wrap;gap:6px 14px}
+#statsView .stats-card-head span {white-space:normal;line-height:1.5}
+#statsView .stats-summary-card :is(b,span) {line-height:1.4;white-space:normal;overflow-wrap:anywhere}
+#statsView #statsInsights {grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr));gap:10px}
+#statsView #statsInsights .stats-insight {min-width:0;line-height:1.6;overflow-wrap:anywhere;background:var(--ui-surface)}
+#statsView #statsInsights b {white-space:normal;font-size:var(--text-card)}
+#statsView [role="link"] {cursor:pointer}
+#statsView .stats-layout.single-chart>:is(.stats-side,.stats-card:first-child) {grid-column:1/-1}
+#statsView .stats-shell {container:stats-page / inline-size}
+html.cineverse-app #statsView .stats-side {grid-template-columns:minmax(0,1fr);align-self:stretch;container:score-card / inline-size}
+#statsView .stats-side .stats-card {display:flex;flex-direction:column}
+html.cineverse-app #statsView .stats-side .stats-card-body {display:flex;align-items:center;flex:auto}
+#statsView .rating-donut-wrap {width:100%}
+#statsView .rating-donut {justify-self:center}
+#statsView .donut-legend {padding:10px;border-radius:14px}
+@container stats-page (min-width:1144px) {
+  html.cineverse-app #statsView .stats-layout {grid-template-columns:minmax(0,1.85fr) minmax(366px,1fr)}
+  html.cineverse-app #statsView .stats-month-chart {min-width:660px}
+}
+@container score-card (min-width:360px) {
+  #statsView .rating-donut-wrap {--ring:clamp(136px,36cqi,300px);grid-template-columns:var(--ring) minmax(0,1fr);gap:clamp(14px,5cqi,56px);max-width:830px;margin-inline:auto}
+  #statsView .rating-donut {width:var(--ring);height:var(--ring)}
+  #statsView .rating-donut::before {inset:13%}
+  #statsView .donut-legend {gap:clamp(10px,3cqi,30px)}
+  #statsView .donut-legend-row {grid-template-columns:12px minmax(0,1fr) auto;overflow-wrap:anywhere}
+  #statsView .donut-dot {width:11px;height:11px}
+}
+@container score-card (min-width:700px) {
+  #statsView .donut-legend-row {font-size:var(--text-body)}
+  #statsView .rating-donut-center b {font-size:clamp(32px,5cqi,56px)}
+}
+@container stats-page (max-width:1143px) {
+  #statsView .rating-donut-wrap {--ring:142px}
+  #statsView .donut-legend {gap:10px}
+}
+#statsView .rank-row {grid-template-columns:minmax(0,1fr) minmax(20%,1.5fr) auto}
+#statsView .stats-film-row {overflow-wrap:anywhere}
+#statsView .stats-film-row strong {white-space:nowrap}
+html.cineverse-app body #watchedView:not(.hidden),
+html.cineverse-app body #watchedView :is(.watched-shell,.watched-layout,.watched-feed) {
+  height:auto;max-height:none;min-height:0;display:block;overflow:visible;min-width:0
+}
+#watchedView .watched-shell {max-width:1550px;margin:auto}
+#watchedView .watched-toolbar {grid-template-columns:repeat(auto-fit,minmax(min(100%,165px),1fr));margin:16px 0;gap:10px}
+#watchedView .watched-toolbar>* {width:100%}
+#watchedView :is(.watched-feed,.watch-month-group) {border-radius:16px}
+#watchedView .watch-feed-list {grid-template-columns:minmax(0,1fr)}
+#watchedView .watch-feed-item {grid-template-columns:auto 56px minmax(0,1fr) auto;gap:16px;border-top:1px solid var(--line);padding:14px}
+#watchedView .watch-feed-item:hover {background:var(--ui-tint)}
+#watchedView :is(.watch-feed-meta,.watch-feed-note,.watch-feed-main b) {
+  display:block;white-space:normal;line-height:1.6;overflow-wrap:anywhere
+}
+#watchedView .watch-feed-date {min-width:7em;color:var(--ui-note);font-variant-numeric:tabular-nums}
+#watchedView .watch-feed-main b {font-size:var(--text-card)}
+#watchedView .watch-feed-poster {width:100%;height:auto;aspect-ratio:2/3;background-size:contain}
+#watchedView .watch-feed-score strong,#watchedView .watch-month-title b {color:var(--ui-fg)}
+#watchedView .watch-feed-score span {display:block}
+#quickWatchDialog .quick-watch-row {width:100%;color:var(--ui-fg);text-align:left}
+#watchedView #resetHistory {border:1px solid var(--line);background:var(--ui-tint);color:var(--ui-action);border-radius:10px;padding:5px 12px}
+@media(max-width:750px) {
+  #statsView .stats-controls {width:100%}
+  #statsView .stats-controls :is(button,select) {padding:6px 8px;flex:auto;white-space:normal}
+  #statsView .stats-film-row {grid-template-columns:24px minmax(0,1fr);gap:5px 8px}
+  #statsView .stats-film-row strong {grid-column:2;justify-self:start}
+  #statsView #statsInsights {grid-template-columns:repeat(2,minmax(0,1fr))}
+  #statsView #statsInsights .stats-insight {padding:9px}
+  #watchedView .watched-hero {padding:14px}
+  #watchedView .watched-toolbar {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  #watchedView .watched-toolbar :is(#watchedKeyword,#watchedSort) {grid-column:1/-1}
+  #watchedView .watched-title-row,#watchedView .watched-pagination {display:flex;gap:8px;flex-wrap:wrap}
+  #watchedView .watch-feed-item {grid-template-columns:58px minmax(0,1fr);gap:6px 12px;align-items:start}
+  #watchedView .watch-feed-date {grid-column:2;text-align:left}
+  #watchedView .watch-feed-poster {display:block;grid-column:1;grid-row:1/3}
+  #watchedView .watch-feed-score {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:6px}
+  #watchedView .watched-feed-head {flex-wrap:wrap;gap:6px}
+}
+
+html.cineverse-app body #libraryView.empty-catalog :is(.library-tools,.library-toolbar,.library-summary),
+#libraryView .quick-count {display:none!important}
+#statsView #statsInsights .stats-insight:last-child:nth-child(odd) {grid-column:span 1}
+#statsView .stats-insight small {text-wrap:pretty}
+@media(max-width:680px) {
+  html.cineverse-app body #libraryView:not(.empty-catalog) .library-hero {
+    position:absolute;inset:auto;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%)
+  }
+  html.cineverse-app body #libraryView .quick-options .quick-count {display:inline!important;font-size:var(--text-caption)}
+  #libraryView .library-quick .quick-options button {white-space:normal;line-height:1.35}
+  #statsView #statsInsights .stats-insight:last-child:nth-child(odd) {grid-column:1/-1}
+  #radarView .radar-hero::after {display:none}
+  #radarView .radar-counts {gap:4px 10px;font-size:var(--text-caption)}
+  #radarView .radar-counts span {text-wrap:balance}
+  #radarView .radar-advanced summary {min-height:44px}
+  body .toast.show {bottom:calc(76px + env(safe-area-inset-bottom));pointer-events:none}
+}
+#detailView .detail-section-head h3::before,#detailView .detail-section-head h3::after {display:none}
+#radarView .radar-result-meta>span {display:inline-block;max-width:100%}
+#statsView #statsInsights .stats-insight>span {text-wrap:balance}
+#libraryView .library-quick select {white-space:nowrap}
+@media(max-width:400px) {
+  #libraryView .library-quick {grid-template-columns:minmax(0,1fr) minmax(0,1.15fr) 62px}
+  #libraryView .library-quick .quick-options {grid-template-columns:minmax(0,1fr) minmax(0,1.23fr) minmax(0,1fr)}
+  #statsView #statsInsights {grid-template-columns:minmax(0,1fr)}
+  #statsView #statsInsights .stats-insight {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;align-items:baseline}
+  #statsView #statsInsights .stats-insight b {max-width:9em;margin:0;text-align:right}
+  #statsView #statsInsights .stats-insight small {grid-column:1/-1}
+}
+@media(max-width:345px) {
+  #libraryView .library-quick {grid-template-columns:minmax(0,1fr) minmax(0,1fr) 58px}
+  #libraryView .library-quick .quick-options {grid-template-columns:repeat(3,minmax(0,1fr))}
+  #libraryView .library-quick .quick-options button {padding:4px 1px}
+  html.cineverse-app body #libraryView .quick-options .quick-count {display:block!important;line-height:1.25}
+  #libraryView .library-toolbar .tool-btn {padding-inline:5px}
+  #libraryView .library-import-tools {gap:5px}
+  #libraryView .library-quick :is(#quickType,#quickSort,#quickDirection) {font-size:var(--text-caption);padding-inline:1px}
+}
+
+#homeView .detail-poster-link, #homeView #monthTopWorkV3[data-open-detail] {cursor:pointer}
+#homeView .detail-poster-link:hover {filter:brightness(1.05)}
+#homeView :is(.detail-poster-link,#monthTopWorkV3):focus-visible {outline:2px solid var(--ui-action);outline-offset:3px}

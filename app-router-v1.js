@@ -10,7 +10,7 @@
     let currentHash = '';
 
     const setNavigation = name => {
-      const activeName = name === 'detail' ? 'library' : name;
+      const activeName = ['detail','match'].includes(name) ? 'library' : name === 'watched' ? 'stats' : name;
       document.querySelectorAll(navigationSelector).forEach(link => {
         const active = link.dataset.view === activeName;
         link.classList.toggle('active', active);
