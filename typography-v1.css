@@ -98,7 +98,6 @@ html.cineverse-app .radar-card-actions {flex-wrap:wrap}
 /* Both calendar rows move together, including on ordinary desktop widths. */
 html.cineverse-app #planView .plan-layout {grid-template-columns:minmax(0,1fr)}
 html.cineverse-app #planView .plan-calendar-scroll {overflow-x:auto;overscroll-behavior-x:contain;touch-action:pan-x pan-y}
-html.cineverse-app #planView .plan-calendar-scroll>:is(.calendar-week,.plan-calendar) {min-width:1120px}
 html.cineverse-app #planView .plan-day-chip.plan-rich-card {grid-template-columns:32px minmax(0,1fr);height:auto;min-height:64px;padding:7px;align-items:start}
 html.cineverse-app #planView :is(.plan-rich-title,.plan-rich-director,.plan-rich-runtime,.plan-list-movie b) {white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 html.cineverse-app #planView .plan-rich-poster {width:32px;height:48px}
@@ -110,9 +109,9 @@ html.cineverse-app #statsView .stats-summary {grid-template-columns:repeat(auto-
 html.cineverse-app #statsView .stats-layout {grid-template-columns:minmax(0,1fr)}
 html.cineverse-app #statsView .stats-side {grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
 html.cineverse-app #statsView .stats-card:has(.stats-month-chart)>.stats-card-body {overflow-x:auto}
-html.cineverse-app #statsView .stats-month-chart {min-width:660px;height:260px;grid-template-columns:repeat(12,minmax(40px,1fr));grid-template-rows:auto}
-html.cineverse-app #statsView .stats-month-col {grid-template-rows:1fr auto}
-html.cineverse-app #statsView .stats-month-bars em {font-size:var(--text-caption);top:-24px}
+html.cineverse-app #statsView .stats-month-chart {min-width:720px;height:260px;padding-block-start:34px;grid-template-columns:repeat(12,minmax(40px,1fr));grid-template-rows:auto}
+html.cineverse-app #statsView .stats-month-col {grid-template-rows:1fr auto;min-height:0}
+html.cineverse-app #statsView .stats-month-bars em {font-size:var(--text-caption);top:-28px;opacity:1;white-space:nowrap;color:var(--ui-fg)}
 html.cineverse-app #statsView .rank-row {grid-template-columns:minmax(0,1.2fr) minmax(60px,1fr) minmax(32px,auto);font-size:var(--text-body)}
 html.cineverse-app #statsView .rank-row>span {white-space:normal;overflow:visible;overflow-wrap:anywhere}
 html.cineverse-app #statsView :is(.stats-insight b,.stats-summary-card b,.stats-film-row b,.stats-film-row span) {height:auto;max-height:none;white-space:normal;overflow:visible;overflow-wrap:anywhere}
@@ -188,7 +187,9 @@ html body :is(.manual-filter-option,.watch-history-pager button,.watch-record-ed
 html body .manual-filter-option {white-space:normal;overflow-wrap:anywhere;overflow:visible}
 html.cineverse-app #planView .plan-calendar-scroll>:is(.calendar-week,.plan-calendar) {min-width:1260px}
 html.cineverse-app #planView :is(.plan-rich-director,.plan-rich-runtime) {font-size:var(--text-caption);line-height:var(--leading-caption);color:var(--muted)}
-html.cineverse-app :is(.radar-page-stats,.library-summary,.plan-page-stats,.stats-summary,#statsRow) {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+@media(min-width:681px){
+  html.cineverse-app :is(.radar-page-stats,.library-summary,.plan-page-stats,#statsRow) {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+}
 html.cineverse-app #detailView :is(.watch-entry,.watch-copy,.watch-record-actions) {height:auto;max-height:none;overflow:visible;min-width:0}
 html.cineverse-app #detailView .watch-entry {grid-template-columns:100px minmax(0,1fr) auto;align-items:start}
 html.cineverse-app #detailView .watch-record-actions {flex-wrap:wrap;min-width:0;max-width:100%}
@@ -204,7 +205,7 @@ html body button:not(:is(.icon-btn,.fav-star,.library-delete-btn,.plan-day-add,.
 body[data-ui-theme="snow"] :is(.radar-page-stat,.stats-summary-card,.stats-card,.lib-card,.movie-modal,.movie-account-body,.cv-feedback-body,.manual-filter-menu,.cv-global-search-drop) {
   background-color:rgb(244,250,255)!important;background-image:none!important;color:var(--text);
 }
-body[data-ui-theme="snow"] :is(.radar-page-stat small,.radar-page-stat span,.stats-card small,.stats-card span,.lib-meta,.library-score-box span,.modal-field label,.cv-feedback-note,.movie-cloud-note) {color:var(--muted)!important}
+body[data-ui-theme="snow"] :is(.radar-page-stat small,.radar-page-stat span,.stats-card small,.stats-card span,.lib-meta,.library-score-box span,.modal-field label) {color:var(--muted)!important}
 @media(max-width:680px) {
   html body button:not(:is(.icon-btn,.fav-star,.library-delete-btn,.plan-day-add,.modal-close,.movie-account-close,.cv-feedback-close,.library-douban-modal-close)) {min-height:44px}
   html.cineverse-app #detailView .watch-entry {grid-template-columns:minmax(0,1fr)}
@@ -300,11 +301,9 @@ html.cineverse-app #libraryGrid .lib-want-status.active {color:var(--text);backg
 html.cineverse-app #libraryGrid .lib-watched-status {font-size:var(--text-caption);color:var(--muted)}
 html.cineverse-app #libraryGrid .lib-actions {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;gap:10px;margin-top:10px}
 html.cineverse-app #libraryGrid .lib-actions .lib-watch-primary {background:var(--chip);border-color:var(--purple);font-weight:600}
-html.cineverse-app #libraryGrid .lib-select {left:20px;top:20px}
 @media(max-width:480px) {
   html.cineverse-app #libraryGrid .lib-card {grid-template-columns:80px minmax(0,1fr);gap:0 12px;padding:12px}
   html.cineverse-app #libraryGrid .lib-poster {width:80px;height:120px}
-  html.cineverse-app #libraryGrid .lib-select {left:16px;top:16px}
 }
 html.cineverse-app #libraryGrid .lib-card {grid-template-rows:1fr auto}
 html.cineverse-app #libraryGrid .lib-rating.library-score-row {justify-content:flex-start}
@@ -329,4 +328,22 @@ html.cineverse-app #libraryGrid .library-score-box {display:flex;flex-direction:
   html.cineverse-app #libraryGrid .lib-rating.library-score-row {
     grid-column:1/-1;grid-row:3;flex-direction:row;flex-wrap:wrap;gap:12px 20px;margin-top:12px;padding:0;
   }
+}
+
+/* Only the form scrolls. Let the dialog measure its actual header, including wrapped text. */
+.cineverse-app :is(#cineverseFeedbackDialog,#movieAccountDialog)[open] {
+  display:flex;flex-direction:column;overflow:hidden;
+  max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);
+  background:var(--ui-surface);color:var(--ui-fg);
+}
+.cineverse-app :is(.cv-feedback-head,.movie-account-head) {flex:none}
+.cineverse-app :is(.cv-feedback-body,.movie-account-body) {
+  min-height:0;min-width:0;overflow:auto;overscroll-behavior:contain;overflow-wrap:anywhere;
+}
+.cineverse-app :is(.cv-feedback-field,.cv-feedback-grid,.cv-feedback-upload,.cv-feedback-file,.cv-feedback-upload-row,.cv-feedback-actions button,.movie-account-actions button) {min-width:0;max-width:100%}
+.cineverse-app :is(.movie-account-close,.cv-feedback-close) {flex:none;width:44px;height:44px}
+.cineverse-app :is(.movie-auth-tab,.movie-auth-submit,.movie-account-actions button) {height:auto;min-height:44px;padding:6px 10px}
+@media(max-height:480px){
+  .cineverse-app :is(.cv-feedback-head,.movie-account-head){padding:8px 16px}
+  .cineverse-app :is(.cv-feedback-kicker,.movie-account-kicker,.cv-feedback-head p,.movie-account-head p){display:none}
 }

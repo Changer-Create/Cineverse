@@ -17,13 +17,15 @@ const context = vm.createContext({
 vm.runInContext(readFileSync('app-router-v1.js', 'utf8'), context);
 
 const entered = [];
+const navigations = [];
 const router = context.window.CineverseRouter.createRouter({
   pages:{
     home:{ element:page(), enter:() => entered.push('home') },
     library:{ element:page(), enter:() => entered.push('library') },
     detail:{ element:page(), enter:() => entered.push('detail') }
   },
-  detail:{ enter:id => id === 'known', fallback:'library' },
+  detail:{ enter:id => ['known','other'].includes(id), fallback:'library' },
+  onNavigate:({hash}) => navigations.push(hash),
   passthrough:['external-preview/', route => route.startsWith('radar-preview/')]
 });
 
@@ -36,6 +38,9 @@ assert.deepEqual(entered, []);
 
 assert.equal(router.routeHash('#detail/known'), true);
 assert.equal(entered.at(-1), 'detail');
+assert.equal(router.routeHash('#detail/known'), true);
+assert.equal(router.routeHash('#detail/other'), true);
+assert.deepEqual(navigations, ['detail/known','detail/other'], 'duplicate events must not reset the scroll position');
 
 assert.equal(router.routeHash('#detail/missing'), true);
 assert.equal(entered.at(-1), 'library');

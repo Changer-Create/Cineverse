@@ -95,9 +95,10 @@
       #libraryView .filter-operation-row button:hover{border-color:rgba(159,124,255,.34);color:#f0edff;background:rgba(159,124,255,.07)}
       #libraryView .filter-scheme-slot.saved{color:#cfc6ff;border-color:rgba(159,124,255,.28);background:rgba(112,83,217,.1)}
       #libraryView .filter-scheme-slot.selected{box-shadow:0 0 0 2px rgba(159,124,255,.12) inset;border-color:rgba(159,124,255,.55);color:#fff}
-      #libraryView .filter-scheme-save{color:#bfe8d5!important;border-color:rgba(98,210,162,.24)!important;background:rgba(98,210,162,.065)!important}
-      #libraryView .filter-scheme-delete{color:#c99aa5!important;border-color:rgba(255,127,154,.18)!important;background:rgba(255,127,154,.045)!important}
-      #libraryView .filter-clear-system{border-style:dashed!important;color:#d9b589!important;border-color:rgba(255,184,112,.34)!important;background:rgba(255,184,112,.055)!important}
+      #libraryView .filter-operation-row .filter-scheme-save{color:var(--ui-good);background:var(--ui-surface)}
+      #libraryView .filter-operation-row .filter-scheme-delete{color:var(--ui-danger);background:var(--ui-danger-bg)}
+      #libraryView .filter-operation-row .filter-clear-system{border-style:dashed;color:var(--ui-action);background:var(--ui-tint)}
+      #libraryView .filter-operation-row button:hover{border-color:currentColor}
       #libraryView .filter-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;align-items:start}
       #libraryView .filter-grid .filter-cell{display:grid;grid-template-rows:auto 38px 25px;align-content:start;min-width:0;margin:0}
       #libraryView .filter-grid .filter-cell>label{align-self:end}
@@ -115,9 +116,9 @@
       #libraryView .rating-filter-row .manual-filter-input-wrap{width:100%}
       #libraryView #libPlan[readonly]{cursor:pointer;padding-right:32px}
       #favoriteFilterBtn.active{color:#f2ce80;border-color:rgba(245,198,108,.42);background:rgba(245,198,108,.1);box-shadow:0 0 18px rgba(245,198,108,.06)}
-      #libraryFilterSchemeDialog{width:min(420px,calc(100vw - 28px));padding:0;border:1px solid rgba(159,124,255,.28);border-radius:18px;background:linear-gradient(160deg,#101b3b,#081126);color:#eef2ff;box-shadow:0 28px 80px rgba(0,0,0,.52)}
+      #libraryFilterSchemeDialog{width:min(420px,calc(100vw - 28px));padding:0;border:1px solid rgba(159,124,255,.28);border-radius:18px;background:var(--ui-surface);color:var(--ui-fg);box-shadow:0 28px 80px rgba(0,0,0,.52)}
       #libraryFilterSchemeDialog::backdrop{background:rgba(2,6,17,.72);backdrop-filter:blur(6px)}
-      .library-scheme-dialog-body{padding:22px}.library-scheme-dialog-body h3{margin:0 0 6px;font-size:var(--text-dialog)}.library-scheme-dialog-body p{margin:0 0 16px;color:#8f9ab7;font-size:var(--text-body)}.library-scheme-dialog-body label{display:block;margin-bottom:7px;color:#aeb8d1;font-size:var(--text-control)}.library-scheme-dialog-body input{width:100%;height:42px;border:1px solid rgba(161,179,255,.2);border-radius:11px;background:rgba(5,14,34,.78);color:#fff;padding:0 12px;outline:none}.library-scheme-dialog-body input:focus{border-color:rgba(159,124,255,.55);box-shadow:0 0 0 3px rgba(159,124,255,.09)}.library-scheme-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.library-scheme-dialog-actions button{height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(161,179,255,.18);background:rgba(18,30,64,.72);color:#dce2f5}.library-scheme-dialog-actions .primary{border-color:rgba(159,124,255,.4);background:rgba(101,76,211,.55);color:#fff}
+      .library-scheme-dialog-body{padding:22px}.library-scheme-dialog-body h3{margin:0 0 6px;font-size:var(--text-dialog)}.library-scheme-dialog-body p{margin:0 0 16px;color:var(--ui-note);font-size:var(--text-body)}.library-scheme-dialog-body label{display:block;margin-bottom:7px;color:var(--ui-fg);font-size:var(--text-control)}.library-scheme-dialog-body input{width:100%;height:42px;border:1px solid rgba(161,179,255,.2);border-radius:11px;background:var(--ui-surface);color:var(--ui-fg);padding:0 12px;outline:none}.library-scheme-dialog-body input:focus{border-color:rgba(159,124,255,.55);box-shadow:0 0 0 3px rgba(159,124,255,.09)}.library-scheme-dialog-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.library-scheme-dialog-actions button{height:36px;padding:0 14px;border-radius:10px;border:1px solid rgba(161,179,255,.18);background:var(--ui-tint);color:var(--ui-action)}.library-scheme-dialog-actions .primary{border-color:rgba(159,124,255,.4);background:var(--ui-primary);color:#fff}
       .plan-filter-calendar-system-v1{position:fixed;z-index:10020;width:min(344px,calc(100vw - 20px));padding:12px;border:1px solid rgba(133,151,205,.32);border-radius:15px;background:#0b1734;color:#eef2ff;box-shadow:0 22px 60px rgba(0,0,0,.48);display:none}
       .plan-filter-calendar-system-v1.open{display:block}
       .plan-filter-calendar-head{display:grid;grid-template-columns:32px minmax(0,1fr) 32px;gap:7px;align-items:center}
@@ -158,6 +159,7 @@
       <button type="button" class="filter-scheme-save" data-filter-scheme-save>保存筛选方案</button>
       <button type="button" class="filter-scheme-delete" data-filter-scheme-delete>删除当前筛选方案</button>
     </div>`;
+  operationCell.id = 'libraryFilterActions';
   const operationRow = operationCell.querySelector('.filter-operation-row');
   clearButton.classList.add('filter-clear-system');
   clearButton.textContent = '清除筛选';
@@ -167,16 +169,19 @@
   const filterToggle = document.createElement('button');
   filterToggle.type = 'button';
   filterToggle.className = 'library-filter-toggle';
-  filterToggle.setAttribute('aria-controls', 'libraryAdvancedFilters');
+  filterToggle.setAttribute('aria-controls', 'libraryAdvancedFilters libraryFilterActions');
   grid.id = 'libraryAdvancedFilters';
   grid.classList.add('library-filter-collapsed');
   filterToggle.setAttribute('aria-expanded', 'false');
-  filterToggle.textContent = '展开筛选 ▾';
-  top.appendChild(filterToggle);
+  const compact = matchMedia('(max-width:680px)');
+  function updateToggle() {
+    const open = filterToggle.getAttribute('aria-expanded') === 'true';
+    filterToggle.textContent = (compact.matches ? '筛选' : open ? '折叠筛选' : '展开筛选') + (open ? ' ▴' : ' ▾');
+  }
   filterToggle.addEventListener('click', () => {
     const expanded = grid.classList.toggle('library-filter-collapsed') === false;
     filterToggle.setAttribute('aria-expanded', String(expanded));
-    filterToggle.textContent = expanded ? '折叠筛选 ▴' : '展开筛选 ▾';
+    updateToggle();
   });
 
   const toolbar = tools.querySelector('.library-toolbar');
@@ -419,6 +424,49 @@
     dispatchInput(keywordInput);
   });
   syncFavoriteButton();
+
+  // Move the original buttons so listeners, permission checks and pressed states survive rotation.
+  const moreButton = $('libraryMoreBtn');
+  const extra = $('libraryMore');
+  const right = toolbar.querySelector('.toolbar-right');
+  const add = $('addMovieBtn');
+  const views = [$('cardViewBtn'), $('listViewBtn')];
+  const originalText = views.map(button => button.textContent);
+  const setMore = open => {
+    extra.hidden = !open;
+    moreButton.setAttribute('aria-expanded',String(open));
+  };
+  const fullPlaceholder=keywordInput.placeholder;
+  keywordInput.setAttribute('aria-label','搜索'+fullPlaceholder);
+  function layoutToolbar() {
+    keywordInput.placeholder=compact.matches?'片名、导演、标签':fullPlaceholder;
+    top.insertBefore(filterToggle,compact.matches?operationCell:null);
+    updateToggle();
+    setMore(false);
+    if (compact.matches) {
+      views.forEach((button,index)=>{
+        button.setAttribute('aria-label',originalText[index].replace(/^[^\u4e00-\u9fa5]+/,''));
+        button.textContent=index?'列表':'卡片';
+      });
+      toolbarLeft.appendChild(add);
+      extra.append(favoriteButton,$('multiBtn'),right);
+    } else {
+      views.forEach((button,index)=>{button.textContent=originalText[index];button.removeAttribute('aria-label')});
+      toolbarLeft.insertBefore(favoriteButton,$('libShownText'));
+      toolbarLeft.insertBefore($('multiBtn'),$('libShownText'));
+      right.appendChild(add);
+      toolbarLeft.after(right);
+    }
+  }
+  moreButton.addEventListener('click',()=>setMore(extra.hidden));
+  extra.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){setMore(false);moreButton.focus()}
+  });
+  $('multiBtn').addEventListener('click',()=>{
+    if(compact.matches){setMore(false);moreButton.focus({preventScroll:true})}
+  });
+  compact.addEventListener('change',layoutToolbar);
+  layoutToolbar();
 
   const picker = document.createElement('div');
   picker.className = 'plan-filter-calendar-system-v1';
@@ -672,6 +720,7 @@
         syncSortButtons();
         MODE_KEYS.forEach(syncModeVisual);
         closePicker();
+        dispatchInput(keywordInput);
       });
     }
   });

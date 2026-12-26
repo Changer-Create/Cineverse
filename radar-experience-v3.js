@@ -94,8 +94,14 @@
     const summary = card?.querySelector('.radar-reason');
     if (!summary) return;
     const next = String(text || '').trim() || '暂无影片摘要。';
-    if (summary.textContent !== next) summary.textContent = next;
-    if (summary.title !== next) summary.title = next;
+    const overview = card.querySelector('.radar-overview');
+    const reason = card.querySelector('.radar-why')?.textContent?.trim();
+    if (overview) {
+      overview.hidden = reason === next;
+      overview.textContent = next;
+    }
+    const preview = reason || next;
+    if (summary.textContent !== preview) summary.textContent = preview;
   }
 
   async function fillCardSummary(card, radar, movie) {

@@ -247,13 +247,13 @@
         width:max-content;min-width:max-content;justify-self:end;align-self:start;
       }
       #detailWatchList .watch-record-edit-btn{
-        min-width:48px;height:30px;padding:0 10px;display:inline-grid;place-items:center;flex:0 0 auto;
+        min-width:68px;min-height:44px;white-space:nowrap;padding:0 10px;display:inline-grid;place-items:center;flex:0 0 auto;
         border:1px solid rgba(161,179,255,.18);border-radius:9px;
         background:rgba(15,29,63,.7);color:#b9c5df;font-size:var(--text-control);line-height:var(--leading-control);
         transition:.16s ease;margin:0;
       }
       #detailWatchList .watch-record-actions [data-delete-watch]{
-        flex:0 0 auto;margin:0;
+        flex:0 0 auto;margin:0;min-width:44px;min-height:44px;
       }
       #detailWatchList .watch-record-edit-btn:hover{
         border-color:rgba(159,124,255,.48);background:rgba(111,97,244,.16);color:#fff;

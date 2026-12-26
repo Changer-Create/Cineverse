@@ -98,7 +98,14 @@ async function openScenario() {
 async function metadataSwitchScenario() {
   const { page, context } = await openScenario();
   try {
+    await page.locator('.nav a[data-view="library"]').click();
+    await page.locator('#multiBtn').click();
+    await page.locator('[data-select-id="movie-a"]').check();
+    if (await page.locator('#batchPlan').isDisabled()) throw new Error('A could not select a movie');
     await page.evaluate(() => window.__cloudIsolation.switchUser('user-b'));
+    if (await page.locator('#batchBar').isVisible() || await page.locator('.lib-select:checked').count()) {
+      throw new Error('A selection survived account switch');
+    }
     await page.waitForFunction(() => window.__cloudIsolation.requests.meta['user-b'] === 1);
     await page.evaluate(() => window.__cloudIsolation.releaseMeta('user-a', null));
     await page.waitForTimeout(120);

@@ -353,7 +353,7 @@
 
   function beginPreview(model, previousViewId, searchDropWasOpen = false) {
     requestSeq += 1;
-    active = { source:model.source, previousViewId, searchDropWasOpen, model };
+    active = { source:model.source, previousViewId, searchDropWasOpen, model, y:window.scrollY };
     snapshotLocalActions();
     document.documentElement.classList.remove('cv-search-detail-preview','radar-detail-preview');
     document.documentElement.classList.add('cv-external-detail-preview');
@@ -362,6 +362,7 @@
     $('globalTmdbSearchDrop')?.classList.add('hidden');
     showDetailView();
     renderUnified(model);
+    window.scrollTo({top:0,left:0,behavior:'instant'});
     location.hash = `external-preview/${model.source}/${model.type}/${encodeURIComponent(model.tmdbId || model.title)}`;
     enrichActive(model, requestSeq).catch(() => {});
   }
@@ -371,6 +372,12 @@
     active = null;
     document.documentElement.classList.remove('cv-external-detail-preview');
     restoreLocalActions();
+  }
+
+  function restorePreviewPosition(prev) {
+    requestAnimationFrame(() => {
+      if (!$(prev.previousViewId)?.classList.contains('hidden')) window.scrollTo({top:prev.y,left:0,behavior:'instant'});
+    });
   }
 
   function restorePrevious() {
@@ -383,6 +390,7 @@
     const source = sourceFromViewId(prev.previousViewId);
     document.querySelectorAll('.nav a').forEach(a => a.classList.toggle('active', a.dataset.view === source));
     location.hash = source;
+    restorePreviewPosition(prev);
     if (prev.source === 'search' && prev.searchDropWasOpen) {
       requestAnimationFrame(() => {
         const drop = $('globalTmdbSearchDrop');
@@ -483,7 +491,11 @@
 
   window.addEventListener('hashchange', () => {
     if (!active) return;
-    if (!location.hash.startsWith('#external-preview/')) leaveStateOnly();
+    if (!location.hash.startsWith('#external-preview/')) {
+      const prev = active;
+      leaveStateOnly();
+      if ((location.hash.slice(1)||'home') === sourceFromViewId(prev.previousViewId)) restorePreviewPosition(prev);
+    }
   });
 
   window.CineverseExternalDetailPreview = Object.freeze({
@@ -579,7 +591,9 @@
 
   function restoreScrollSoon(source) {
     const y = readScroll(source);
-    requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, left: 0, behavior: 'auto' })));
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (visibleSource() === source) window.scrollTo({ top:y, left:0, behavior:'instant' });
+    }));
   }
 
   function onDetailEntry(event) {
@@ -630,8 +644,8 @@
     }
   }, true);
 
-  window.addEventListener('hashchange', () => {
-    const raw = location.hash.replace(/^#/, '');
+  window.addEventListener('hashchange', event => {
+    const raw = location.hash.replace(/^#/, '') || 'home';
     if (raw.startsWith('detail/')) {
       if (!readReturnSource()) writeReturnSource(lastNonDetailView || 'library');
       requestAnimationFrame(syncBackLabel);
@@ -643,7 +657,7 @@
     }
     if (validSource(raw)) {
       lastNonDetailView = raw;
-      if (restoreView === raw) {
+      if (restoreView === raw || (event.oldURL?.includes('#detail/') && readReturnSource() === raw)) {
         restoreScrollSoon(raw);
         restoreView = '';
       }
@@ -751,7 +765,7 @@
     const effectiveSource = VALID_SOURCES.has(source)
       ? source
       : (visibleSource() || currentReturnSource() || 'library');
-    if (effectiveSource !== 'detail') rememberSource(effectiveSource);
+    if (!location.hash.startsWith('#detail/')) rememberSource(effectiveSource);
 
     clearPreviewResidue();
     const nextHash = `detail/${encodeURIComponent(id)}`;

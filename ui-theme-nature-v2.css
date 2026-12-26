@@ -229,7 +229,7 @@ body[data-ui-theme="snow"] #homeView .month-top-poster-empty-v3{color:#668098;ba
 body[data-ui-theme="snow"] #homeView .month-top-kicker-v3,
 body[data-ui-theme="snow"] #homeView .month-top-director-v3 span,
 body[data-ui-theme="snow"] #homeView .month-top-score-v3 span,
-body[data-ui-theme="snow"] #homeView .month-insight-metric-v3 span{color:#68819a}
+body[data-ui-theme="snow"] #homeView .month-insight-metric-v3 span{color:var(--ui-note)}
 body[data-ui-theme="snow"] #homeView .month-top-title-v3,
 body[data-ui-theme="snow"] #homeView .month-insight-metric-v3 strong{color:#173e65}
 body[data-ui-theme="snow"] #homeView .month-top-director-v3 strong{color:#315f7f}
@@ -289,7 +289,7 @@ body[data-ui-theme="ocean"] #homeView .month-top-poster-empty-v3{color:#71878a;b
 body[data-ui-theme="ocean"] #homeView .month-top-kicker-v3,
 body[data-ui-theme="ocean"] #homeView .month-top-director-v3 span,
 body[data-ui-theme="ocean"] #homeView .month-top-score-v3 span,
-body[data-ui-theme="ocean"] #homeView .month-insight-metric-v3 span{color:#71878a}
+body[data-ui-theme="ocean"] #homeView .month-insight-metric-v3 span{color:var(--ui-note)}
 body[data-ui-theme="ocean"] #homeView .month-top-title-v3,
 body[data-ui-theme="ocean"] #homeView .month-insight-metric-v3 strong{color:#173f4d}
 body[data-ui-theme="ocean"] #homeView .month-top-director-v3 strong{color:#416973}
@@ -333,18 +333,6 @@ body[data-ui-theme="ocean"] #libraryView .filter-scheme-slot.saved{
 }
 body[data-ui-theme="snow"] #libraryView .filter-scheme-slot.selected,
 body[data-ui-theme="ocean"] #libraryView .filter-scheme-slot.selected{color:var(--text)}
-body[data-ui-theme="snow"] #libraryView .filter-scheme-save,
-body[data-ui-theme="ocean"] #libraryView .filter-scheme-save{
-  color:#187250!important;
-  border-color:rgba(34,145,98,.28)!important;
-  background:rgba(71,181,132,.10)!important;
-}
-body[data-ui-theme="snow"] #libraryView .filter-scheme-delete,
-body[data-ui-theme="ocean"] #libraryView .filter-scheme-delete{
-  color:#a54159!important;
-  border-color:rgba(195,74,104,.24)!important;
-  background:rgba(214,84,115,.08)!important;
-}
 body[data-ui-theme="snow"] #libraryView .filter-cell select option,
 body[data-ui-theme="ocean"] #libraryView .filter-cell select option{background:#f5fbfc;color:var(--text)}
 body[data-ui-theme="snow"] #libraryView .empty-library,
@@ -372,6 +360,8 @@ body[data-ui-theme="ocean"] .theme-preset.active{border-color:var(--line-bright)
    Legacy feature styles were authored for the dark theme. Keep their semantic
    colors, controls and helper panels legible on the two photographic light skins. */
 body[data-ui-theme="snow"]{
+  --ui-surface:#f4faff; --ui-fg:#102945; --ui-note:#455d76;
+  --ui-tint:#d5eaff; --ui-action:#0d4f88; --ui-primary:var(--ui-action);
   --panel-rgb:244,250,255;
   --daylight-heading:#102945;
   --daylight-muted:#455d76;
@@ -385,6 +375,8 @@ body[data-ui-theme="snow"]{
   --gold-2:#654300;
 }
 body[data-ui-theme="ocean"]{
+  --ui-surface:#fffcf6; --ui-fg:#123448; --ui-note:#395c67;
+  --ui-tint:#d2efec; --ui-action:#055e68; --ui-primary:var(--ui-action);
   --panel-rgb:255,252,246;
   --daylight-heading:#123448;
   --daylight-muted:#54717c;
@@ -415,7 +407,7 @@ body[data-ui-theme="ocean"]{
 
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
   .settings-title p,.library-head p,.watched-title-row p,.stats-title-row p,
-  .radar-title-row p,.eyebrow,.hero .sub,.stat-label,.stat-note,.panel-kicker,
+  .radar-title-row p,.eyebrow,.stat-label,.stat-note,.panel-kicker,
   .movie-meta,.random-meta,.random-quote,.setting-copy span,.settings-card-head span,
   .theme-preset small,.data-note,.tmdb-status,.detail-meta,.detail-original,
   .detail-overview p,.detail-side-meta,.detail-score-label,.detail-score small,
@@ -428,7 +420,7 @@ body[data-ui-theme="ocean"]{
   .stats-summary-card span,.stats-summary-card small,.stats-card-head span,
   .stats-month-col>span,.chart-legend,.rating-donut-center span,.donut-legend-row,
   .rank-row>span,.rank-row b,.stats-insight span,.stats-insight small,.stats-empty,
-  .stats-film-row span,.stats-compare,.stats-summary-copy,.radar-page-stat span,
+  .stats-film-row span,.stats-compare,.radar-page-stat span,
   .radar-page-stat small,.radar-result-meta,.radar-score-box span,.radar-reason,
   .radar-empty,.radar-side-copy,.radar-import-help,.tmdb-search-help,
   .tmdb-search-state,.tmdb-candidate-meta,.storage-stat span,.settings-footer-note,
@@ -465,7 +457,7 @@ body[data-ui-theme="ocean"]{
   .settings-file-label,
   .settings-actions button:not(.primary):not(.gold):not(.danger),
   .movie-actions button,.lib-actions button,.library-page-controls button,
-  .batch-bar button,.modal-close,.modal-foot button:not(.save):not(.delete),
+  .modal-close,.modal-foot button:not(.save):not(.delete),
   .detail-actions button:not(.primary):not(.gold),.watch-entry button,
   .plan-month-nav button,.plan-view-switch button,.plan-add-btn,
   .unscheduled-item button,.plan-row-actions button:not(.remove),
@@ -490,8 +482,8 @@ body[data-ui-theme="ocean"]{
   .radar-card-actions .success,.tmdb-linked,.stats-compare strong
 ){color:var(--daylight-success)!important}
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
-  .settings-actions .danger,.tmdb-status.bad,.douban-status.bad,.batch-bar button.danger,
-  .modal-foot .delete,.plan-row-actions .remove,.radar-card-actions .danger,
+  .settings-actions .danger,.tmdb-status.bad,.douban-status.bad,
+  .modal-foot .delete,.radar-card-actions .danger,
   .stats-compare strong.down
 ){color:var(--daylight-danger)!important}
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
@@ -553,7 +545,7 @@ body[data-ui-theme="ocean"] :is(
   color:var(--daylight-success)!important;
 }
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
-  #libraryGrid .library-delete-btn,.library-delete-head small,.library-delete-actions .danger
+  .library-delete-head small,.library-delete-actions .danger
 ){color:var(--daylight-danger)!important}
 :is(body[data-ui-theme="snow"],body[data-ui-theme="ocean"]) :is(
   .radar-filter-row input,.radar-filter-row select,.radar-import-text,
@@ -627,3 +619,51 @@ body[data-ui-theme="ocean"] :is(
   background:rgb(var(--panel-rgb))!important;
   border-color:var(--line)!important;
 }
+
+/* Information surfaces stay legible over preset and user-supplied wallpapers. */
+:root {
+  --ui-surface:#101c39; --ui-fg:#f2f5ff; --ui-note:#bdc9e4;
+  --ui-tint:#24345d; --ui-action:#d7dcff; --ui-primary:#5344bc;
+  --ui-good:#91e8bf; --ui-danger:#ffbaca; --ui-danger-bg:#431d32;
+}
+body[data-ui-theme="forest"] {
+  --ui-surface:#1f3027; --ui-fg:#fff6da; --ui-note:#dedbc4;
+  --ui-tint:#374839; --ui-action:#ffe6aa; --ui-primary:#396043;
+  --ui-good:#b2edbc; --ui-danger:#ffbec0; --ui-danger-bg:#492c27;
+}
+body:is([data-ui-theme="snow"],[data-ui-theme="ocean"]) {
+  --ui-good:#12573a; --ui-danger:#92263a; --ui-danger-bg:#fff3f4;
+}
+.cineverse-app .topbar .profile[data-cloud-account],
+.cineverse-app #libraryView :is(.library-action-strip,.batch-bar),
+.cineverse-app #statsView .donut-legend,
+.cineverse-app #matchView :is(.match-stat,.match-toolbar,.match-item,.match-candidate) {
+  background:var(--ui-surface);
+  color:var(--ui-fg);
+}
+.cineverse-app .topbar .profile .name {color:var(--ui-fg)}
+.cineverse-app .topbar .profile .role {color:var(--ui-note)}
+.cineverse-app #matchView .match-tab.active {color:var(--ui-action);background:var(--ui-tint);border:2px solid currentColor;font-weight:700}
+.cineverse-app #matchView :is(.match-candidate-copy em,.match-lastscan) {color:var(--ui-action)}
+.cineverse-app #matchView .match-candidate-copy em {font-weight:700}
+.cineverse-app #matchView .tmdb-kind {color:var(--ui-action);background:var(--ui-tint)}
+.cineverse-app #matchView button:enabled:hover {border-color:currentColor}
+.cineverse-app #matchView .match-candidate:hover {border-color:var(--ui-action);background:var(--ui-tint)}
+.cineverse-app #libraryView #libraryGrid .library-delete-btn,
+.cineverse-app #planView .plan-row-actions .remove {
+  color:var(--ui-danger);background:var(--ui-danger-bg);border:1px solid color-mix(in srgb,currentColor 45%,transparent);
+}
+.cineverse-app :is(#libraryView #libraryGrid .library-delete-btn,#planView .plan-row-actions .remove):hover {border-color:currentColor}
+.cineverse-app #statsView .stats-summary-copy {background:var(--ui-surface);color:var(--ui-fg)}
+.cineverse-app #statsView .stats-summary-copy b,
+.cineverse-app #detailView .watch-history-pager span {color:var(--ui-fg);background:var(--ui-surface);border-radius:6px;padding:2px 5px}
+.cineverse-app :is(#globalSearch,#libKeyword,.match-search input,.movie-auth-input,.cv-feedback-input,.cv-feedback-textarea)::placeholder {color:var(--ui-note);opacity:1}
+.cineverse-app body :is(button,a,input,select,textarea,summary,[tabindex]):focus-visible {outline:3px solid var(--ui-action);outline-offset:2px;box-shadow:0 0 0 2px var(--ui-surface)}
+@media (max-width:980px){
+  .cineverse-app .topbar .profile[data-cloud-account]{padding:1px}
+}
+
+.cineverse-app #homeView .hero-copy .sub {color:var(--ui-fg)}
+.cineverse-app #homeView #plan .date {color:var(--ui-note)}
+.cineverse-app #homeView #plan .status.done {color:var(--ui-good)!important;background:var(--ui-surface)}
+.cineverse-app #homeView #plan .status.wait {background:var(--ui-surface)}

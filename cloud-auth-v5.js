@@ -30,7 +30,11 @@
 
   function activeContext() { return { userId: currentUser?.id || '', contextVersion }; }
   function isContextActive(context) { return Boolean(context?.userId) && context.contextVersion === contextVersion && currentUser?.id === context.userId; }
-  function beginUserContext(user) { contextVersion += 1; currentUser = user || null; localRevision=0; uploadRequestedContextVersion=0; clearTimeout(uploadTimer); syncPromiseContext=null; return activeContext(); }
+  function beginUserContext(user) {
+    const changed = currentUser?.id !== user?.id;
+    contextVersion += 1; currentUser = user || null;
+    if (changed) window.dispatchEvent(new Event('cineverse:account-change'));
+    localRevision=0; uploadRequestedContextVersion=0; clearTimeout(uploadTimer); syncPromiseContext=null; return activeContext(); }
   const $ = id => document.getElementById(id);
   const safeParse = raw => { try { return JSON.parse(raw); } catch { return null; } };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"]/g,ch => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' })[ch]);
@@ -150,26 +154,25 @@
     const style = document.createElement('style');
     style.id = 'movieCloudAuthStyle';
     style.textContent = `
-      .profile[data-cloud-account]{cursor:pointer;border-radius:14px;padding:5px 7px;margin-left:-7px;transition:.18s ease}
-      .profile[data-cloud-account]:hover{background:rgba(255,255,255,.045)}
+      .profile[data-cloud-account]:hover{border-color:var(--ui-action)}
       .profile[data-cloud-account] .avatar{position:relative}
       .profile[data-cloud-account] .avatar::after{content:'';position:absolute;right:-1px;bottom:1px;width:8px;height:8px;border-radius:50%;background:#7d8aa8;border:2px solid #0b1530;box-sizing:content-box}
       .profile[data-cloud-account].cloud-online .avatar::after{background:#62d2a2;box-shadow:0 0 9px rgba(98,210,162,.5)}
       .profile[data-cloud-account].cloud-syncing .avatar::after{background:#f5c66c;box-shadow:0 0 9px rgba(245,198,108,.45)}
-      #movieAccountDialog{width:min(470px,calc(100vw - 28px));border:1px solid rgba(161,179,255,.22);border-radius:22px;background:linear-gradient(155deg,rgba(11,23,52,.985),rgba(6,14,33,.99));color:#f6f3ff;padding:0;box-shadow:0 32px 90px rgba(0,0,0,.55);overflow:hidden}
+      #movieAccountDialog{width:min(470px,calc(100vw - 28px));border:1px solid rgba(161,179,255,.22);border-radius:22px;background:var(--ui-surface);color:var(--ui-fg);padding:0;box-shadow:0 32px 90px rgba(0,0,0,.55);overflow:hidden}
       #movieAccountDialog::backdrop{background:rgba(2,6,17,.72);backdrop-filter:blur(7px)}
       .movie-account-head{padding:24px 25px 16px;border-bottom:1px solid rgba(161,179,255,.12);display:flex;align-items:flex-start;justify-content:space-between;gap:16px}
-      .movie-account-kicker{font-size:var(--text-caption);color:var(--muted);letter-spacing:.16em}.movie-account-head h3{margin:7px 0 4px;font-size:var(--text-dialog)}.movie-account-head p{margin:0;color:#929db9;font-size:var(--text-body);line-height:var(--leading-body)}
-      .movie-account-close{width:34px;height:34px;border-radius:10px;border:1px solid rgba(161,179,255,.15);background:rgba(255,255,255,.035);color:#cdd4e8}
-      .movie-account-body{padding:20px 25px 25px}.movie-auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:rgba(3,10,27,.5);border:1px solid rgba(161,179,255,.12);border-radius:12px;padding:3px;margin-bottom:17px}
-      .movie-auth-tab{height:34px;border:0;border-radius:9px;background:transparent;color:#8995b4}.movie-auth-tab.active{background:rgba(111,97,244,.22);color:#fff}
-      .movie-auth-field{margin-top:12px}.movie-auth-field label{display:block;color:#929db9;font-size:var(--text-control);margin:0 0 6px}
-      .movie-auth-input{width:100%;height:43px;border:1px solid rgba(161,179,255,.17);border-radius:12px;background:rgba(6,15,36,.8);outline:0;color:#eef1fb;padding:0 12px}.movie-auth-input:focus{border-color:rgba(159,124,255,.52);box-shadow:0 0 0 3px rgba(159,124,255,.08)}
-      .movie-auth-submit{width:100%;height:42px;margin-top:17px;border:1px solid rgba(168,143,255,.35);border-radius:12px;background:linear-gradient(135deg,rgba(111,97,244,.82),rgba(91,75,204,.9));color:#fff;font-weight:600}.movie-auth-submit:disabled{opacity:.55;cursor:wait}
-      .movie-auth-status{min-height:19px;margin-top:10px;color:#919dbb;font-size:var(--text-body);line-height:var(--leading-body)}.movie-auth-status.error{color:#ff9aae}
-      .movie-account-card{border:1px solid rgba(161,179,255,.14);border-radius:16px;background:rgba(13,25,55,.52);padding:16px}.movie-account-email{font-size:var(--text-body);color:#f0eff8;word-break:break-all}.movie-account-syncstate{margin-top:6px;color:var(--muted);font-size:var(--text-caption)}
-      .movie-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.movie-account-actions button{height:38px;border-radius:11px;border:1px solid rgba(161,179,255,.17);background:rgba(18,31,67,.75);color:#dce2f5}.movie-account-actions button.primary{border-color:rgba(159,124,255,.32);background:rgba(111,97,244,.25);color:#fff}.movie-account-actions button.danger{color:#ff9aae}.movie-account-actions.has-conflict .danger{grid-column:1/-1}
-      .movie-cloud-note{margin-top:13px;padding:11px 12px;border-radius:11px;background:rgba(100,167,255,.07);color:var(--muted);font-size:var(--text-caption);line-height:var(--leading-caption)}
+      .movie-account-kicker{font-size:var(--text-caption);color:var(--ui-note);letter-spacing:.16em}.movie-account-head h3{margin:7px 0 4px;font-size:var(--text-dialog)}.movie-account-head p{margin:0;color:var(--ui-note);font-size:var(--text-body);line-height:var(--leading-body)}
+      .movie-account-close{width:34px;height:34px;border-radius:10px;border:1px solid rgba(161,179,255,.15);background:var(--ui-tint);color:var(--ui-action)}
+      .movie-account-body{padding:20px 25px 25px}.movie-auth-tabs{display:grid;grid-template-columns:1fr 1fr;background:var(--ui-tint);border:1px solid rgba(161,179,255,.12);border-radius:12px;padding:3px;margin-bottom:17px}
+      .movie-auth-tab{height:34px;border:0;border-radius:9px;background:var(--ui-surface);color:var(--ui-note)}.movie-auth-tab.active{background:var(--ui-primary);color:#fff;font-weight:700;box-shadow:inset 0 0 0 2px var(--ui-action)}
+      .movie-auth-field{margin-top:12px}.movie-auth-field label{display:block;color:var(--ui-fg);font-size:var(--text-control);margin:0 0 6px}
+      .movie-auth-input{width:100%;height:43px;border:1px solid rgba(161,179,255,.17);border-radius:12px;background:var(--ui-surface);outline:0;color:var(--ui-fg);padding:0 12px}.movie-auth-input:focus{border-color:rgba(159,124,255,.52);box-shadow:0 0 0 3px rgba(159,124,255,.08)}
+      .movie-auth-submit{width:100%;height:42px;margin-top:17px;border:1px solid rgba(168,143,255,.35);border-radius:12px;background:var(--ui-primary);color:#fff;font-weight:600}.movie-auth-submit:disabled{opacity:.8;cursor:wait}
+      .movie-auth-status{min-height:19px;margin-top:10px;color:var(--ui-note);font-size:var(--text-body);line-height:var(--leading-body)}.movie-auth-status.error{color:var(--ui-danger)}
+      .movie-account-card{border:1px solid rgba(161,179,255,.14);border-radius:16px;background:var(--ui-tint);padding:16px}.movie-account-email{font-size:var(--text-body);color:var(--ui-fg);word-break:break-all}.movie-account-syncstate{margin-top:6px;color:var(--ui-note);font-size:var(--text-caption)}
+      .movie-account-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}.movie-account-actions button{height:38px;border-radius:11px;border:1px solid rgba(161,179,255,.17);background:var(--ui-tint);color:var(--ui-action)}.movie-account-actions button.primary{border-color:rgba(159,124,255,.32);background:var(--ui-primary);color:#fff}.movie-account-actions button.danger{color:var(--ui-danger)}.movie-account-actions.has-conflict .danger{grid-column:1/-1}
+      .movie-cloud-note{margin-top:13px;padding:11px 12px;border-radius:11px;background:var(--ui-tint);color:var(--ui-note);font-size:var(--text-caption);line-height:var(--leading-caption)}
       @media(max-width:560px){#movieAccountDialog{width:calc(100vw - 18px)}.movie-account-head,.movie-account-body{padding-left:18px;padding-right:18px}}
     `;
     document.head.appendChild(style);
@@ -180,7 +183,8 @@
     if (dialog) return dialog;
     dialog = document.createElement('dialog');
     dialog.id = 'movieAccountDialog';
-    dialog.innerHTML = `<div class="movie-account-head"><div><div class="movie-account-kicker">LIGHT & SHADOW ACCOUNT</div><h3>光影账户</h3><p>让你的电影星图跟着账号一起走。</p></div><button class="movie-account-close" type="button" data-account-close>✕</button></div><div class="movie-account-body" id="movieAccountBody"></div>`;
+    dialog.setAttribute('aria-labelledby','movieAccountTitle');
+    dialog.innerHTML = `<div class="movie-account-head"><div><div class="movie-account-kicker">LIGHT & SHADOW ACCOUNT</div><h3 id="movieAccountTitle">光影账户</h3><p>让你的电影星图跟着账号一起走。</p></div><button class="movie-account-close" type="button" aria-label="关闭光影账户" data-account-close>✕</button></div><div class="movie-account-body" id="movieAccountBody"></div>`;
     document.body.appendChild(dialog);
     return dialog;
   }

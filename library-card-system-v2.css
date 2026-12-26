@@ -47,8 +47,6 @@
       #libraryGrid:not(.list-view) .fav-star{right:39px;top:8px;width:27px;height:27px;border-radius:9px}
       #libraryGrid .library-delete-btn{position:absolute;right:8px;top:8px;z-index:5;width:27px;height:27px;border-radius:9px;border:1px solid rgba(255,127,154,.15);background:rgba(27,9,18,.5);color:#a66e7b;display:grid;place-items:center;font-size:15px;line-height:1;backdrop-filter:blur(8px)}
       #libraryGrid .library-delete-btn:hover{border-color:rgba(255,127,154,.38);background:rgba(92,29,48,.24);color:#ef9daf}
-      #libraryGrid:not(.list-view) .lib-select{left:15px;top:15px}
-
       #libraryGrid.list-view .lib-card{padding-right:76px}
       #libraryGrid.list-view .fav-star{left:auto;right:40px;top:8px;width:26px;height:26px}
       #libraryGrid.list-view .library-delete-btn{right:8px;top:8px;width:26px;height:26px}

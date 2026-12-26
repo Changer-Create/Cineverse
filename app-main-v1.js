@@ -58,12 +58,17 @@
     sidebarBrandTitle:$('sidebarBrandTitle'),sidebarBrandSubtitle:$('sidebarBrandSubtitle'),settingsView:$('settingsView'),settingsProfileName:$('settingsProfileName'),settingsProfileRole:$('settingsProfileRole'),settingsProfileAvatarFile:$('settingsProfileAvatarFile'),settingsProfileAvatarClear:$('settingsProfileAvatarClear'),settingsProfileAvatarPreview:$('settingsProfileAvatarPreview'),settingsProfilePreviewName:$('settingsProfilePreviewName'),settingsProfilePreviewRole:$('settingsProfilePreviewRole'),settingsSaveProfile:$('settingsSaveProfile'),themePresets:$('themePresets'),settingsWallpaperFile:$('settingsWallpaperFile'),settingsWallpaperClear:$('settingsWallpaperClear'),settingsWallpaperPreview:$('settingsWallpaperPreview'),settingsSaveAppearance:$('settingsSaveAppearance'),settingsResetAppearance:$('settingsResetAppearance'),settingsTmdbLanguage:$('settingsTmdbLanguage'),settingsTmdbStatus:$('settingsTmdbStatus'),settingsTestTmdb:$('settingsTestTmdb'),settingsSelfTestTmdb:$('settingsSelfTestTmdb'),settingsExportJson:$('settingsExportJson'),settingsImportJson:$('settingsImportJson'),settingsExportCsv:$('settingsExportCsv'),settingsImportCsv:$('settingsImportCsv'),settingsDoubanMode:$('settingsDoubanMode'),settingsDoubanAutoTmdb:$('settingsDoubanAutoTmdb'),settingsDoubanSyncWatchDate:$('settingsDoubanSyncWatchDate'),settingsDoubanDrop:$('settingsDoubanDrop'),settingsDoubanFiles:$('settingsDoubanFiles'),settingsDoubanFileList:$('settingsDoubanFileList'),settingsDoubanLast:$('settingsDoubanLast'),settingsDoubanStatus:$('settingsDoubanStatus'),settingsDoubanImport:$('settingsDoubanImport'),settingsDoubanClear:$('settingsDoubanClear'),settingsStorageCopy:$('settingsStorageCopy'),imageCropDialog:$('imageCropDialog'),imageCropTitle:$('imageCropTitle'),imageCropStage:$('imageCropStage'),imageCropImage:$('imageCropImage'),imageCropZoom:$('imageCropZoom'),imageCropReset:$('imageCropReset'),imageCropClose:$('imageCropClose'),imageCropCancel:$('imageCropCancel'),imageCropApply:$('imageCropApply')
   };
 
-  const libraryState={view:'card',multi:false,selected:new Set(),editingId:null,page:1,pageSize:36,exclude:{year:false,director:false,country:false,tag:false,plan:false}};
+  const libraryState={view:'card',multi:false,selected:new Set(),pageIds:new Set(),selectionContext:null,editingId:null,page:1,pageSize:36,exclude:{year:false,director:false,country:false,tag:false,plan:false}};
   const batchTmdbState={running:false,stop:false,pending:[],total:0,processed:0,completed:0,skipped:0,failed:0};
   const matchCenterState={running:false,stop:false,processed:0,total:0,auto:0,tab:'pending'};
   const radarState={tab:'week'};
   const detailState={movieId:null,detachedMovie:null,planMonth:null};
-  const planState={month:CURRENT_MONTH,view:'calendar',prefillDate:''};
+  const planViewKey='cineverse:plan-view';
+  const phoneLayout=matchMedia('(max-width:680px)');
+  let planPreference;
+  try {planPreference=localStorage.getItem(planViewKey)} catch {}
+  if(!['calendar','list'].includes(planPreference)) planPreference=null;
+  const planState={month:CURRENT_MONTH,view:planPreference||(phoneLayout.matches?'list':'calendar'),prefillDate:''};
   const watchedState={page:1,pageSize:12};
   const statsState={year:String(NOW_YEAR)};
   function toastMsg(text){els.toast.textContent=text;els.toast.classList.add('show');clearTimeout(els.toast._t);els.toast._t=setTimeout(()=>els.toast.classList.remove('show'),1800)}
@@ -102,12 +107,34 @@
     })
   }
   function renderRecent(){els.recentGrid.innerHTML='';const rows=watchEntries().filter(x=>x.watch.date).sort((a,b)=>String(b.watch.date).localeCompare(String(a.watch.date))).slice(0,4);if(!rows.length){els.recentGrid.innerHTML='<div class="home-radar-empty"><div><b>还没有真实观看记录</b>记录第一次观看后，这里会显示最近的作品、日期与评分。</div></div>';return}rows.forEach(({movie,watch})=>{const el=document.createElement('article');el.className='recent';el.dataset.openDetail=movie.id;el.style.cursor='pointer';const d=String(watch.date).slice(5).replace('-','月')+'日',season=isSeasonSourceWatch(movie,watch)?`第 ${watch.sourceSeason} 季`:'';const info=movie.info||{},posterUrl=String(info.posterUrl||'').trim(),director=(info.directors||[])[0]||(movie.mediaType==='tv'?'主创待补全':'导演待补全'),genres=(info.genres||[]).slice(0,2).join(' / ')||mediaTypeLabel(movie),publicScore=publicScoreFor(movie);el.innerHTML=`<div class="mini-poster${posterUrl?' has-image':''}">${posterUrl?`<img src="${escAttr(posterUrl)}" alt="${escAttr(info.title)} 海报" loading="lazy">`:`<span>✦</span>`}</div><div class="recent-identity"><div class="t">${esc(info.title)}</div><div class="recent-creator"><span>导演 ${esc(director)}</span><span>类型 ${esc(season||genres)}</span></div></div><div class="recent-metric recent-time"><span>观看时间</span><strong>${esc(d)}</strong></div><div class="recent-metric recent-personal"><span>我的评分</span><strong>${watch.rating!=null?'★ '+Number(watch.rating).toFixed(1):'未评分'}</strong></div><div class="recent-metric recent-public"><span>公众口碑</span><strong title="${escAttr(publicDisplay(movie).title)}">${esc(publicDisplay(movie).text)}</strong></div>`;els.recentGrid.appendChild(el);refreshPublicScore(movie,renderRecent)})}
-  function renderPlan(){els.planList.innerHTML='';const entries=planEntries(CURRENT_MONTH).filter(x=>x.plan.status!=='deferred').sort((a,b)=>String(a.plan.plannedDate||'9999').localeCompare(String(b.plan.plannedDate||'9999'))).slice(0,4);if(!entries.length){els.planList.innerHTML='<div class="plan-row"><span>本月还没有观影计划</span><span class="date">—</span><span class="status wait">待安排</span></div>';return}entries.forEach(({movie,plan})=>{const el=document.createElement('div');el.className='plan-row';const date=plan.plannedDate?plan.plannedDate.slice(5):'待定';el.innerHTML=`<span>${esc(movie.info.title)}</span><span class="date">${esc(date)}</span><span class="status ${plan.status==='completed'?'done':'wait'}">${plan.status==='completed'?'已看':plan.status==='deferred'?'延期':'待看'}</span>`;el.style.cursor='pointer';el.dataset.openDetail=movie.id;els.planList.appendChild(el)})}
+  function renderPlan(){
+    const toggle=$('homePlanToggle');
+    const expanded=toggle.getAttribute('aria-expanded')==='true';
+    const {rows,total}=window.CineverseHomePlan.visibleEntries(planEntries(CURRENT_MONTH),localToday(),expanded);
+    const canExpand=total>window.CineverseHomePlan.PREVIEW_COUNT;
+    toggle.classList.toggle('hidden',!canExpand);
+    if(!canExpand) toggle.setAttribute('aria-expanded','false');
+    toggle.textContent=expanded?'收起清单':`查看全部 ${total} 部`;
+    els.planList.innerHTML=rows.length ? rows.map(({movie,plan})=>{
+      const date=plan.plannedDate?plan.plannedDate.slice(5):'待定';
+      const done=plan.status==='completed';
+      return `<button type="button" class="plan-row" data-open-detail="${escAttr(movie.id)}"><span>${esc(movie.info.title)}</span><span class="date">${esc(date)}</span><span class="status ${done?'done':'wait'}">${done?'已看':'待看'}</span></button>`;
+    }).join('') : '<div class="plan-row"><span>本月还没有观影计划</span></div>';
+  }
+  $('homePlanToggle').addEventListener('click',event=>{
+    const toggle=event.currentTarget;
+    toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+    renderPlan();
+    if(toggle.getBoundingClientRect().top<0) $('plan').scrollIntoView({block:'start'});
+  });
   const homeRandomState={movieId:null,recentIds:[]};
   function randomCandidates(){const all=(appState.movies||[]).filter(m=>m.personal?.status==='want'&&!(m.watchHistory||[]).length&&m.info?.title),ids=Array.isArray(appState.home?.featured)?appState.home.featured:[],featured=ids.map(id=>all.find(m=>m.id===id)).filter(Boolean);return featured.length?featured:all}
   function pickRandomMovie(forceNew=false){const list=randomCandidates();if(!list.length){homeRandomState.movieId=null;return null}let current=list.find(m=>m.id===homeRandomState.movieId);if(current&&!forceNew)return current;let pool=list.filter(m=>m.id!==homeRandomState.movieId&&!homeRandomState.recentIds.includes(m.id));if(!pool.length)pool=list.filter(m=>m.id!==homeRandomState.movieId);if(!pool.length)pool=list;const next=pool[Math.floor(Math.random()*pool.length)];if(next){if(homeRandomState.movieId)homeRandomState.recentIds=[homeRandomState.movieId,...homeRandomState.recentIds].slice(0,6);homeRandomState.movieId=next.id}return next||null}
   function renderRandom(forceNew=false){
     const m=pickRandomMovie(forceNew);
+    els.watchTonight.closest('.random-actions')?.classList.toggle('hidden',!m);
+    els.reroll.classList.toggle('hidden',!m);
+    els.watchTonight.classList.toggle('hidden',!m);
     if(!m){els.randomPoster.classList.remove('has-image');els.randomPoster.innerHTML='';els.randomTitle.textContent='想看片单还是空的';els.randomMeta.textContent='先收藏几部想看的电影';els.randomQuote.textContent='有了真实的“想看”记录后，星星会从中随机抽取一部。';$('randomDirector').textContent='—';$('randomGenres').textContent='—';$('randomPublicScore').textContent='—';$('randomRuntime').textContent='—';els.watchTonight.disabled=true;els.reroll.disabled=true;return}
     els.watchTonight.disabled=false;els.reroll.disabled=randomCandidates().length<2;const i=m.info||{};
     els.randomPoster.classList.toggle('has-image',Boolean(i.posterUrl));els.randomPoster.innerHTML=i.posterUrl?`<img src="${escAttr(i.posterUrl)}" alt="${escAttr(i.title)} 海报">`:'';
@@ -132,7 +159,10 @@
   function syncRatingFilterUI(){const op=els.libRatingOp.value;const enabled=!['all','unrated'].includes(op);els.libRatingScore.disabled=!enabled;if(!enabled)els.libRatingScore.value='';const toggle=els.libRatingScore.closest('.manual-filter-input-wrap')?.querySelector('.manual-filter-toggle');if(toggle)toggle.disabled=!enabled}
   function getFilteredMovies(){
     const filterState=window.CineverseLibraryFilterState?.get?.()||{};
-    return window.CineverseLibrary.filterMovies(appState.movies,{keyword:els.libKeyword.value,mediaType:els.libMediaType.value,year:els.libYear.value,director:els.libDirector.value,country:els.libCountry.value,status:els.libStatus.value,ratingOp:els.libRatingOp.value||'all',ratingTarget:els.libRatingScore.value,tag:els.libTag.value,plan:els.libPlan.value,planDate:filterState.planDate,favoriteOnly:filterState.favoriteOnly,sort:els.libSort.value,sortDirection:filterState.sortDirection,exclude:{...libraryState.exclude,...(filterState.exclude||{})}},{displayStatus,mediaTypeLabel});
+    const filters={keyword:els.libKeyword.value,mediaType:els.libMediaType.value,year:els.libYear.value,director:els.libDirector.value,country:els.libCountry.value,status:els.libStatus.value,ratingOp:els.libRatingOp.value||'all',ratingTarget:els.libRatingScore.value,tag:els.libTag.value,plan:els.libPlan.value,planDate:filterState.planDate,favoriteOnly:filterState.favoriteOnly,sort:els.libSort.value,sortDirection:filterState.sortDirection,exclude:{...libraryState.exclude,...(filterState.exclude||{})}};
+    const active=[filters.keyword,filters.mediaType,filters.year,filters.director,filters.country,filters.status,filters.tag,filters.planDate||filters.plan].filter(value=>value&&value.trim()&&value!=='全部').length;
+    libraryState.activeFilters=active+Number(Boolean(filters.favoriteOnly))+Number(filters.ratingOp==='unrated'||(filters.ratingOp!=='all'&&filters.ratingTarget!==''));
+    return window.CineverseLibrary.filterMovies(appState.movies,filters,{displayStatus,mediaTypeLabel});
   }
   function renderLibraryMetrics(){const ms=appState.movies||[];els.libTotal.textContent=ms.length;els.libWatched.textContent=ms.filter(m=>m.personal?.status==='watched').length;els.libWant.textContent=ms.filter(m=>m.personal?.status==='want').length;els.libPlanned.textContent=ms.filter(m=>hasPlan(m)).length}
   function libraryPageData(){
@@ -156,16 +186,95 @@
   }
   function goLibraryPage(page,scroll=true){
     const totalPages=Math.max(1,Math.ceil(getFilteredMovies().length/libraryState.pageSize));libraryState.page=Math.min(Math.max(1,Number(page)||1),totalPages);renderLibrary();
-    if(scroll)requestAnimationFrame(()=>els.libraryGrid.scrollIntoView({block:'start',behavior:appState.settings.motion?'smooth':'auto'}));
+    if(scroll)requestAnimationFrame(()=>els.libraryGrid.scrollIntoView({block:'start',behavior:appState.settings.motion&&!matchMedia('(prefers-reduced-motion: reduce)').matches?'smooth':'instant'}));
   }
   function renderLibrary(){
+    if(libraryState.multi&&!sameLibraryContext()) resetSelection();
     renderLibraryFilters();renderLibraryMetrics();const {filtered,totalPages,start,pageMovies}=libraryPageData();
+    libraryState.pageIds=new Set(pageMovies.map(movie=>movie.id));
+    if(libraryState.selected.size){
+      const ids=new Set(appState.movies.map(movie=>movie.id));
+      for(const id of libraryState.selected) if(!ids.has(id)) libraryState.selected.delete(id);
+    }
     els.libShownText.textContent=filtered.length?`当前页 ${start+1}-${start+pageMovies.length} · 筛选结果 ${filtered.length} / 总库 ${appState.movies.length} 部`:`当前显示 0 / ${appState.movies.length} 部`;
+    const compactCount=$('libResultCount');
+    if(compactCount) compactCount.textContent=`${filtered.length} / ${appState.movies.length} 部`+(libraryState.activeFilters?` · ${libraryState.activeFilters} 项筛选`:'');
+    if(!filtered.length){
+      els.libraryEmpty.innerHTML=appState.movies.length
+        ? '<p>没有符合筛选条件的作品</p><button type="button" class="tool-btn" data-library-action="clearLibFilters">清除筛选</button>'
+        : '<p>你的影视库还是空的</p><button type="button" class="tool-btn gold" data-library-action="addMovieBtn">添加影视</button> <button type="button" class="tool-btn" data-library-action="libraryDoubanImportBtn">导入片单</button>';
+    }
     els.libraryGrid.innerHTML='';els.libraryGrid.classList.toggle('list-view',libraryState.view==='list');els.libraryGrid.classList.toggle('multi-mode',libraryState.multi);els.libraryEmpty.classList.toggle('hidden',filtered.length>0);els.libraryGrid.classList.toggle('hidden',filtered.length===0);
-    for(const m of pageMovies){const [sc,st]=displayStatus(m),isTv=m.mediaType==='tv';const el=document.createElement('article');el.className='lib-card';el.dataset.libraryCard='v1';const poster=m.info.posterUrl?`<div class="lib-poster has-image" data-open-detail="${escAttr(m.id)}" role="button" tabindex="0" aria-label="打开《${escAttr(m.info.title)}》详情"><img src="${escAttr(m.info.posterUrl)}" alt="${escAttr(m.info.title)} 海报" loading="lazy"></div>`:`<div class="lib-poster" data-open-detail="${escAttr(m.id)}" role="button" tabindex="0" aria-label="打开《${escAttr(m.info.title)}》详情" style="filter:hue-rotate(${posterHue(m)}deg)"><div class="poster-title">${esc(m.info.title)}</div></div>`;const series=isTv?[m.info.numberOfSeasons!=null?m.info.numberOfSeasons+'季':null,m.info.numberOfEpisodes!=null?m.info.numberOfEpisodes+'集':null].filter(Boolean).join(' · '):'';const creator=(m.info.directors||[]).join(' / ')||(isTv?'主创未知':'导演未知');const runtime=m.info.runtime?(isTv?'单集约 '+m.info.runtime+' 分钟':m.info.runtime+' 分钟'):(isTv?(series||'剧集资料待补全'):'时长未知'),wants=m.personal?.want==null?m.personal?.status==='want':Boolean(m.personal.want),watched=(m.watchHistory||[]).length>0,planned=hasPlan(m);el.innerHTML=`<input class="lib-select" type="checkbox" data-select-id="${escAttr(m.id)}" ${libraryState.selected.has(m.id)?'checked':''}>${poster}<span class="status-pill ${sc}">${st}</span><div class="lib-body"><div class="lib-title-wrap" data-open-detail="${escAttr(m.id)}"><div class="lib-title">${esc(m.info.title)}</div><div class="lib-meta lib-year">${m.info.year||'年份未知'}</div><div class="lib-meta lib-creator">${esc(creator)}</div><div class="lib-meta lib-format"><span class="media-type-pill ${escAttr(m.mediaType)}">${mediaTypeLabel(m)}</span></div><div class="lib-meta lib-runtime">${esc(runtime)}</div>${series&&m.info.runtime?'<div class="lib-meta lib-series">'+esc(series)+'</div>':''}</div><div class="lib-rating"><span class="score">★ ${m.personal?.rating!=null?m.personal.rating.toFixed(1):'未评分'}</span>${m.radar?.discovered?'<span class="radar-mark">✦ 雷达发现</span>':''}</div><div class="lib-tags">${(m.personal?.tags||[]).slice(0,3).map(t=>`<span class="lib-tag">${esc(t)}</span>`).join('')}</div></div><div class="lib-footer"><div class="lib-card-toolbar"><button type="button" class="lib-want-status ${wants?'active':''}" data-lib-want="${escAttr(m.id)}" aria-pressed="${wants}">${wants?'✓ 已想看':'＋ 想看'}</button>${watched?'<span class="lib-watched-status">已看过</span>':''}<div class="lib-card-tools"><button class="fav-star ${m.personal?.favorite?'on':''}" data-favorite-id="${escAttr(m.id)}" title="收藏">★</button><button type="button" class="library-delete-btn" data-library-delete="${escAttr(m.id)}" aria-label="从影视库移除《${escAttr(m.info.title)}》" title="从影视库移除">×</button></div></div><div class="lib-actions"><button class="lib-watch-primary" data-lib-watch="${escAttr(m.id)}">${watched?'再记一次':'记录观影'}</button><button class="${planned?'active':''}" data-lib-plan="${escAttr(m.id)}">${planned?'已加入计划':'加入计划'}</button></div></div>`;els.libraryGrid.appendChild(el)}
+    for(const m of pageMovies){const [sc,st]=displayStatus(m),isTv=m.mediaType==='tv';const el=document.createElement('article');el.className='lib-card';el.dataset.libraryCard='v1';const poster=m.info.posterUrl?`<div class="lib-poster has-image" data-open-detail="${escAttr(m.id)}" role="button" tabindex="0" aria-label="打开《${escAttr(m.info.title)}》详情"><img src="${escAttr(m.info.posterUrl)}" alt="${escAttr(m.info.title)} 海报" loading="lazy"></div>`:`<div class="lib-poster" data-open-detail="${escAttr(m.id)}" role="button" tabindex="0" aria-label="打开《${escAttr(m.info.title)}》详情" style="filter:hue-rotate(${posterHue(m)}deg)"><div class="poster-title">${esc(m.info.title)}</div></div>`;const series=isTv?[m.info.numberOfSeasons!=null?m.info.numberOfSeasons+'季':null,m.info.numberOfEpisodes!=null?m.info.numberOfEpisodes+'集':null].filter(Boolean).join(' · '):'';const creator=(m.info.directors||[]).join(' / ')||(isTv?'主创未知':'导演未知');const runtime=m.info.runtime?(isTv?'单集约 '+m.info.runtime+' 分钟':m.info.runtime+' 分钟'):(isTv?(series||'剧集资料待补全'):'时长未知'),wants=m.personal?.want==null?m.personal?.status==='want':Boolean(m.personal.want),watched=(m.watchHistory||[]).length>0,planned=hasPlan(m);el.innerHTML=`<label class="lib-select-target" ${libraryState.multi?'':'hidden'}><input class="lib-select" type="checkbox" data-select-id="${escAttr(m.id)}" aria-label="选择《${escAttr(m.info.title)}》" ${libraryState.multi?'':'disabled'} ${libraryState.selected.has(m.id)?'checked':''}></label>${poster}<span class="status-pill ${sc}">${st}</span><div class="lib-body"><div class="lib-title-wrap" data-open-detail="${escAttr(m.id)}"><div class="lib-title">${esc(m.info.title)}</div><div class="lib-meta lib-year">${m.info.year||'年份未知'}</div><div class="lib-meta lib-creator">${esc(creator)}</div><div class="lib-meta lib-format"><span class="media-type-pill ${escAttr(m.mediaType)}">${mediaTypeLabel(m)}</span></div><div class="lib-meta lib-runtime">${esc(runtime)}</div>${series&&m.info.runtime?'<div class="lib-meta lib-series">'+esc(series)+'</div>':''}</div><div class="lib-rating"><span class="score">★ ${m.personal?.rating!=null?m.personal.rating.toFixed(1):'未评分'}</span>${m.radar?.discovered?'<span class="radar-mark">✦ 雷达发现</span>':''}</div><div class="lib-tags">${(m.personal?.tags||[]).slice(0,3).map(t=>`<span class="lib-tag">${esc(t)}</span>`).join('')}</div></div><div class="lib-footer"><div class="lib-card-toolbar"><button type="button" class="lib-want-status ${wants?'active':''}" data-lib-want="${escAttr(m.id)}" aria-pressed="${wants}">${wants?'✓ 已想看':'＋ 想看'}</button>${watched?'<span class="lib-watched-status">已看过</span>':''}<div class="lib-card-tools"><button class="fav-star ${m.personal?.favorite?'on':''}" data-favorite-id="${escAttr(m.id)}" title="收藏">★</button><button type="button" class="library-delete-btn" data-library-delete="${escAttr(m.id)}" aria-label="从影视库移除《${escAttr(m.info.title)}》" title="从影视库移除">×</button></div></div><div class="lib-actions"><button class="lib-watch-primary" data-lib-watch="${escAttr(m.id)}">${watched?'再记一次':'记录观影'}</button><button class="${planned?'active':''}" data-lib-plan="${escAttr(m.id)}">${planned?'已加入计划':'加入计划'}</button></div></div>`;els.libraryGrid.appendChild(el)}
     renderLibraryPagination(filtered.length,totalPages,start,pageMovies.length);updateBatchBar()
   }
-  function updateBatchBar(){els.batchBar.classList.toggle('hidden',!libraryState.multi);els.batchCount.textContent=`已选 ${libraryState.selected.size} 部`;els.multiBtn.classList.toggle('active',libraryState.multi)}
+  function libraryContext(){
+    return {version:stateGateway.getContextVersion(),user:window.MovieCloudAccount?.getContext?.().userId||''};
+  }
+  function sameLibraryContext(){
+    const previous=libraryState.selectionContext,current=libraryContext();
+    return previous?.version===current.version&&previous.user===current.user;
+  }
+  function resetSelection(){
+    libraryState.multi=false;
+    libraryState.selectionContext=null;
+    libraryState.selected.clear();
+    if($('batchSelection').open) $('batchSelection').close();
+    $('batchItems').replaceChildren();
+  }
+  function onLibraryPage(){
+    return router.getCurrent()==='library'&&location.hash==='#library'&&!els.libraryView.classList.contains('hidden');
+  }
+  function canSelect(){
+    return onLibraryPage()&&libraryState.multi&&sameLibraryContext();
+  }
+  function updateBatchBar(){
+    const {multi,selected,pageIds}=libraryState;
+    const outside=[...selected].filter(id=>!pageIds.has(id)).length;
+    els.batchBar.classList.toggle('hidden',!multi);
+    els.batchCount.textContent=`已选 ${selected.size} 部`+(outside?`，其中 ${outside} 部不在当前页`:'');
+    els.batchCount.disabled=els.batchPlan.disabled=!selected.size;
+    els.batchSelectShown.disabled=!pageIds.size;
+    els.batchBar.querySelectorAll('[data-batch-status]').forEach(button=>button.disabled=!selected.size);
+    els.multiBtn.classList.toggle('active',multi);
+    els.multiBtn.setAttribute('aria-pressed',String(multi));
+    if($('batchSelection').open) renderSelection();
+  }
+  function renderSelection(){
+    const dialog=$('batchSelection');
+    if(!libraryState.selected.size){dialog.close();$('batchItems').replaceChildren();return}
+    $('batchSelectionTitle').textContent=`已选 ${libraryState.selected.size} 部`;
+    $('batchItems').innerHTML=appState.movies.filter(m=>libraryState.selected.has(m.id)).map(m=>
+      `<li><span>${esc(m.info.title)}${libraryState.pageIds.has(m.id)?'':'（不在当前页）'}</span><button type="button" data-unselect="${escAttr(m.id)}" aria-label="取消选择《${escAttr(m.info.title)}》">移除</button></li>`
+    ).join('');
+  }
+  function applyBatch(action){
+    if(!canSelect()||!libraryState.selected.size||!['want','watched','plan'].includes(action)) return;
+    const movies=appState.movies.filter(movie=>libraryState.selected.has(movie.id));
+    if(movies.length!==libraryState.selected.size){renderLibrary();return}
+    const outside=movies.filter(movie=>!libraryState.pageIds.has(movie.id)).length;
+    if(outside&&!confirm(`已选 ${movies.length} 部，其中 ${outside} 部不在当前页。对全部已选影片执行“${action==='plan'?els.batchPlan.textContent:action==='want'?'标记想看':'标记已看'}”？`)) return;
+    let changed=0;
+    for(const movie of movies){
+      if(action==='plan'){
+        if(hasPlan(movie)) continue;
+        movie.plans.push({month:CURRENT_MONTH,status:'planned'});
+      }else{
+        if(action==='want'){
+          movie.personal.want=true;
+          if(!movie.watchHistory.length) movie.personal.status='want';
+        }else{
+          movie.personal.status='watched';
+          if(!movie.watchHistory.length) movie.watchHistory=[{date:localToday(),rating:movie.personal.rating,note:'',venue:''}];
+        }
+        movie.updatedAt=new Date().toISOString();
+      }
+      changed++;
+    }
+    if(!changed){toastMsg('所选影片已在计划中');return}
+    save();renderAll();
+    toastMsg(action==='plan'?`已将 ${changed} 部加入 ${monthLabel(CURRENT_MONTH)} 月度计划`:'批量状态已更新');
+  }
   function toggleExclude(key,btn){libraryState.exclude[key]=!libraryState.exclude[key];btn.classList.toggle('active',libraryState.exclude[key]);btn.textContent=libraryState.exclude[key]?'排除':'包含';libraryState.page=1;renderLibrary()}
   function clearFilters(){els.libKeyword.value='';[els.libMediaType,els.libYear,els.libDirector,els.libCountry,els.libStatus,els.libTag,els.libPlan].forEach(x=>x.value='');els.libRatingOp.value='all';els.libRatingScore.value='';syncRatingFilterUI();els.libSort.value='最近更新';libraryState.exclude={year:false,director:false,country:false,tag:false,plan:false};document.querySelectorAll('.exclude-toggle').forEach(b=>{b.classList.remove('active');b.textContent='包含'});libraryState.page=1;renderLibrary()}
   function cycleStatus(m){const order=m.mediaType==='tv'?['want','watching','watched','paused','dropped']:['follow','want','watched'];const cur=m.personal?.status||'want';m.personal.status=order[(order.indexOf(cur)+1)%order.length];if(m.personal.status==='watched'&&!m.watchHistory?.length)m.watchHistory=[{date:localToday(),rating:m.personal.rating,note:'',venue:''}];m.updatedAt=new Date().toISOString();save();renderAll();toastMsg(`《${m.info.title}》状态已更新为「${displayStatus(m)[1]}」`)}
@@ -204,7 +313,7 @@
     const q=(els.matchKeyword.value||'').trim().toLowerCase();let rows=matchCenterRows().filter(r=>['pending','noresult','failed','skipped'].includes(r.status)).filter(r=>{if(matchCenterState.tab!=='all'&&r.status!==matchCenterState.tab)return false;const m=appState.movies.find(x=>x.id===r.movieId);if(!m)return false;return !q||[m.info.title,m.info.originalTitle,m.info.doubanId,r.reason].some(v=>String(v||'').toLowerCase().includes(q))});
     rows.sort((a,b)=>String(b.updatedAt||'').localeCompare(String(a.updatedAt||'')));
     if(!rows.length){const label=matchCenterState.tab==='pending'?'没有待确认电影 ✦':matchCenterState.tab==='all'?'目前没有未处理的匹配项目 ✦':`没有“${matchStatusLabel(matchCenterState.tab)}”项目`;els.matchList.innerHTML=`<div class="match-empty">${label}<br>${center.lastScanAt?'可以继续导入豆瓣片单，或重新扫描资料不完整的影视作品。':'点击右上角“扫描未匹配影视”开始。'}</div>`;return}
-    els.matchList.innerHTML=rows.map(row=>{const m=appState.movies.find(x=>x.id===row.movieId);if(!m)return'';const cs=(row.candidates||[]).slice(0,6);return `<article class="match-item" data-match-row="${escAttr(m.id)}"><div class="match-item-top"><div class="match-source"><div class="match-source-title"><b>《${esc(m.info.title)}》</b><span class="media-type-pill ${escAttr(m.mediaType)}">${mediaTypeLabel(m)}</span><span class="match-status-badge ${escAttr(row.status)}">${esc(matchStatusLabel(row.status))}</span></div><div class="match-source-original">${m.info.originalTitle?`外文原名：${esc(m.info.originalTitle)}`:'未导出外文原名，将以中文名匹配'}</div><div class="match-source-meta"><span>豆瓣 ID：${esc(m.info.doubanId||'—')}</span><span>看过标记 / 观看时间：${esc(matchWatchDate(m))} · 不参与 TMDb 匹配</span><span>当前 TMDb：${esc(m.info.tmdbId||'未关联')}</span></div><div class="match-source-reason">${esc(row.reason||'需要人工确认')}</div></div><div class="match-candidates">${cs.length?cs.map(c=>`<div class="match-candidate" data-match-use="${escAttr(m.id)}" data-tmdb-id="${escAttr(c.id)}" data-tmdb-type="${escAttr(c.media_type||'movie')}">${c.poster_path?`<img src="${escAttr(tmdbImage(c.poster_path,'w92'))}" alt="">`:'<div class="ph">无海报</div>'}<div class="match-candidate-copy"><b><span class="tmdb-kind ${escAttr(c.media_type||'movie')}">${c.media_type==='tv'?'剧集':'电影'}</span>${esc(candidateTitle(c)||'未命名')}</b><span>${candidateOriginal(c)&&candidateOriginal(c)!==candidateTitle(c)?esc(candidateOriginal(c))+'<br>':''}${esc(candidateDate(c).slice(0,4)||'年份未知')} · TMDb ${esc(c.id)}</span><em>选用这个结果 →</em></div></div>`).join(''):`<div class="match-no-candidates">当前没有可选候选。<br>可以重试 TMDb，或进入手动编辑。</div>`}</div></div><div class="match-item-actions"><button class="retry" data-match-retry="${escAttr(m.id)}">重新搜索</button><button class="primary" data-match-edit="${escAttr(m.id)}">手动编辑</button><button class="muted" data-match-skip="${escAttr(m.id)}">${row.status==='skipped'?'恢复处理':'以后处理'}</button></div></article>`}).join('');
+    els.matchList.innerHTML=rows.map(row=>{const m=appState.movies.find(x=>x.id===row.movieId);if(!m)return'';const cs=(row.candidates||[]).slice(0,6);return `<article class="match-item" data-match-row="${escAttr(m.id)}"><div class="match-item-top"><div class="match-source"><div class="match-source-title"><b>《${esc(m.info.title)}》</b><span class="media-type-pill ${escAttr(m.mediaType)}">${mediaTypeLabel(m)}</span><span class="match-status-badge ${escAttr(row.status)}">${esc(matchStatusLabel(row.status))}</span></div><details class="match-source-info" ${phoneLayout.matches?'':'open'}><summary>原片信息</summary><div class="match-source-original">${m.info.originalTitle?`外文原名：${esc(m.info.originalTitle)}`:'未导出外文原名，将以中文名匹配'}</div><div class="match-source-meta"><span>豆瓣 ID：${esc(m.info.doubanId||'—')}</span><span>看过标记 / 观看时间：${esc(matchWatchDate(m))} · 不参与 TMDb 匹配</span><span>当前 TMDb：${esc(m.info.tmdbId||'未关联')}</span></div></details><div class="match-source-reason">${esc(row.reason||'需要人工确认')}</div></div><div class="match-candidates">${cs.length?cs.map(c=>`<button type="button" class="match-candidate" data-match-use="${escAttr(m.id)}" data-tmdb-id="${escAttr(c.id)}" data-tmdb-type="${escAttr(c.media_type||'movie')}">${c.poster_path?`<img src="${escAttr(tmdbImage(c.poster_path,'w92'))}" alt="">`:'<span class="ph">无海报</span>'}<span class="match-candidate-copy"><b><span class="tmdb-kind ${escAttr(c.media_type||'movie')}">${c.media_type==='tv'?'剧集':'电影'}</span>${esc(candidateTitle(c)||'未命名')}</b><span>${candidateOriginal(c)&&candidateOriginal(c)!==candidateTitle(c)?esc(candidateOriginal(c))+'<br>':''}${esc(candidateDate(c).slice(0,4)||'年份未知')} · TMDb ${esc(c.id)}</span><em>选用这个结果 →</em></span></button>`).join(''):`<div class="match-no-candidates">当前没有可选候选。<br>可以重试 TMDb，或进入手动编辑。</div>`}</div></div><div class="match-item-actions"><button class="retry" data-match-retry="${escAttr(m.id)}">重新搜索</button><button class="primary" data-match-edit="${escAttr(m.id)}">手动编辑</button><button class="muted" data-match-skip="${escAttr(m.id)}">${row.status==='skipped'?'恢复处理':'以后处理'}</button></div></article>`}).join('');
   }
   async function resolveMatchCenterCandidate(movieId,tmdbId,tmdbType){const movie=appState.movies.find(m=>m.id===movieId);if(!movie)return;const row=matchRowFor(movieId),candidate=(row?.candidates||[]).find(c=>String(c.id)===String(tmdbId)&&(!tmdbType||(c.media_type||'movie')===tmdbType));const el=els.matchList.querySelector(`[data-match-use="${CSS.escape(movieId)}"][data-tmdb-id="${CSS.escape(String(tmdbId))}"]`);if(el)el.style.opacity='.55';try{const bundle=await fetchTmdbBundle(tmdbId,candidate?.media_type||movie.mediaType);applyTmdbBundleToMovie(movie,bundle);const merged=bundle.mediaType==='tv'?collapseTvSeriesForMovie(movie,bundle).merged:0;removeMatchRow(movieId);appState.tmdbMatchCenter.lastManual=(appState.tmdbMatchCenter.lastManual||0)+1;save();renderAll();renderMatchCenter();toastMsg(`《${movie.info.title}》已关联 ${mediaTypeLabel(movie)} · TMDb #${tmdbId}${merged?` · 合并 ${merged} 个分季条目`:''}`)}catch(err){upsertMatchRow({movieId,status:'failed',candidates:row?.candidates||[],reason:`写入失败：${err.message}`});save();renderMatchCenter();toastMsg(`关联失败：${err.message}`)}finally{if(el)el.style.opacity=''}}
   async function retryMatchCenterMovie(movieId){const movie=appState.movies.find(m=>m.id===movieId);if(!movie)return;try{tmdbCredential()}catch(err){toastMsg(err.message);setView('settings');return}upsertMatchRow({movieId,status:'pending',candidates:[],reason:'正在重新搜索…'});renderMatchCenter();try{const match=await matchBatchTmdbMovie(movie);if(match.auto){const bundle=await fetchTmdbBundle(match.auto.id,match.auto.media_type||movie.mediaType);applyTmdbBundleToMovie(movie,bundle);if(bundle.mediaType==='tv')collapseTvSeriesForMovie(movie,bundle);removeMatchRow(movieId);appState.tmdbMatchCenter.lastAuto=(appState.tmdbMatchCenter.lastAuto||0)+1;toastMsg(`《${movie.info.title}》已自动匹配`)}else if((match.candidates||[]).length){upsertMatchRow({movieId,status:'pending',candidates:match.candidates,reason:match.reason||'需要手动确认'})}else{upsertMatchRow({movieId,status:'noresult',candidates:[],reason:match.reason||'TMDb 没有返回候选'})}}catch(err){upsertMatchRow({movieId,status:'failed',candidates:[],reason:`请求失败：${err.message}`})}save();renderAll();renderMatchCenter()}
@@ -212,7 +321,7 @@
 
     function batchTmdbUpdateUi(text='',pct=0){const p=Math.max(0,Math.min(100,Math.round(pct)));els.batchTmdbInline.classList.toggle('hidden',!batchTmdbState.running);els.batchTmdbInlineText.textContent=text||'正在处理…';els.batchTmdbInlineBar.style.width=p+'%';els.batchTmdbProgressText.textContent=text||'准备开始';els.batchTmdbProgressPct.textContent=p+'%';els.batchTmdbProgressBar.style.width=p+'%';els.batchTmdbBtn.disabled=batchTmdbState.running;els.batchTmdbStop.disabled=!batchTmdbState.running}
   function renderBatchTmdbSummary(){const s=batchTmdbState;els.batchTmdbSummary.innerHTML=`<div class="batch-tmdb-stat"><b>${s.total}</b><span>需要补全</span></div><div class="batch-tmdb-stat"><b>${s.completed}</b><span>自动完成</span></div><div class="batch-tmdb-stat"><b>${s.pending.length}</b><span>待你确认</span></div><div class="batch-tmdb-stat"><b>${s.failed}</b><span>未找到 / 失败</span></div>`}
-  function renderBatchTmdbPending(){renderBatchTmdbSummary();const rows=batchTmdbState.pending;if(!rows.length){els.batchTmdbPending.innerHTML=`<div class="batch-tmdb-empty">${batchTmdbState.running?'正在扫描影视库…':'没有需要你确认的项目 ✦'}</div>`;return}els.batchTmdbPending.innerHTML=rows.map(row=>{const movie=appState.movies.find(m=>m.id===row.movieId);if(!movie)return'';const candidates=(row.candidates||[]).slice(0,4);return `<div class="batch-tmdb-item" data-batch-row="${escAttr(row.movieId)}"><div class="batch-tmdb-item-head"><div><b>《${esc(movie.info.title)}》</b><span>${movie.info.originalTitle?esc(movie.info.originalTitle)+' · ':''}${row.reason?esc(row.reason):'需要确认'}</span></div><button class="batch-tmdb-manual" data-batch-edit="${escAttr(movie.id)}">手动编辑</button></div><div class="batch-tmdb-candidates">${candidates.length?candidates.map(c=>`<div class="batch-tmdb-candidate">${c.poster_path?`<img src="${escAttr(tmdbImage(c.poster_path,'w92'))}" alt="">`:'<div class="ph">无海报</div>'}<div class="batch-tmdb-candidate-copy"><b><span class="tmdb-kind ${escAttr(c.media_type||'movie')}">${c.media_type==='tv'?'剧集':'电影'}</span>${esc(candidateTitle(c)||'未命名')}</b><span>${esc(candidateOriginal(c)&&candidateOriginal(c)!==candidateTitle(c)?candidateOriginal(c)+' · ':'')}${esc(candidateDate(c).slice(0,4)||'年份未知')} · TMDb ${esc(c.id)}</span></div><button data-batch-tmdb-candidate="${escAttr(row.movieId)}" data-tmdb-id="${escAttr(c.id)}" data-tmdb-type="${escAttr(c.media_type||'movie')}">选用</button></div>`).join(''):'<div class="batch-tmdb-empty">没有搜索到候选结果，请手动编辑或稍后重试。</div>'}</div></div>`}).join('')}
+  function renderBatchTmdbPending(){renderBatchTmdbSummary();const rows=batchTmdbState.pending;if(!rows.length){els.batchTmdbPending.innerHTML=`<div class="batch-tmdb-empty">${batchTmdbState.running?'正在扫描影视库…':'没有需要你确认的项目 ✦'}</div>`;return}els.batchTmdbPending.innerHTML=rows.map(row=>{const movie=appState.movies.find(m=>m.id===row.movieId);if(!movie)return'';const candidates=(row.candidates||[]).slice(0,4);return `<div class="batch-tmdb-item" data-batch-row="${escAttr(row.movieId)}"><div class="batch-tmdb-item-head"><div><b>《${esc(movie.info.title)}》</b><span>${movie.info.originalTitle?esc(movie.info.originalTitle)+' · ':''}${row.reason?esc(row.reason):'需要确认'}</span></div><button class="batch-tmdb-manual" data-batch-edit="${escAttr(movie.id)}">手动编辑</button></div><div class="batch-tmdb-candidates">${candidates.length?candidates.map(c=>`<div class="batch-tmdb-candidate">${c.poster_path?`<img src="${escAttr(tmdbImage(c.poster_path,'w92'))}" alt="">`:'<span class="ph">无海报</span>'}<div class="batch-tmdb-candidate-copy"><b><span class="tmdb-kind ${escAttr(c.media_type||'movie')}">${c.media_type==='tv'?'剧集':'电影'}</span>${esc(candidateTitle(c)||'未命名')}</b><span>${esc(candidateOriginal(c)&&candidateOriginal(c)!==candidateTitle(c)?candidateOriginal(c)+' · ':'')}${esc(candidateDate(c).slice(0,4)||'年份未知')} · TMDb ${esc(c.id)}</span></div><button data-batch-tmdb-candidate="${escAttr(row.movieId)}" data-tmdb-id="${escAttr(c.id)}" data-tmdb-type="${escAttr(c.media_type||'movie')}">选用</button></div>`).join(''):'<div class="batch-tmdb-empty">没有搜索到候选结果，请手动编辑或稍后重试。</div>'}</div></div>`}).join('')}
   async function resolveBatchTmdbCandidate(movieId,tmdbId,tmdbType){const movie=appState.movies.find(m=>m.id===movieId);if(!movie)return;const btn=els.batchTmdbPending.querySelector(`[data-batch-tmdb-candidate="${CSS.escape(movieId)}"][data-tmdb-id="${CSS.escape(String(tmdbId))}"]`);if(btn)btn.disabled=true;try{const row=batchTmdbState.pending.find(x=>x.movieId===movieId),candidate=(row?.candidates||[]).find(c=>String(c.id)===String(tmdbId)&&(!tmdbType||(c.media_type||'movie')===tmdbType)),bundle=await fetchTmdbBundle(tmdbId,candidate?.media_type||tmdbType||movie.mediaType);applyTmdbBundleToMovie(movie,bundle);if(bundle.mediaType==='tv')collapseTvSeriesForMovie(movie,bundle);batchTmdbState.pending=batchTmdbState.pending.filter(x=>x.movieId!==movieId);batchTmdbState.completed++;save();renderAll();renderBatchTmdbPending();toastMsg(`《${movie.info.title}》已完成 TMDb 补全`)}catch(err){toastMsg(`补全失败：${err.message}`)}finally{if(btn)btn.disabled=false}}
   const tmdbSearchByTitle=(query,tvOnly=false)=>tmdbClient.search(query,{tvOnly});
   const matchBatchTmdbMovie=movie=>TmdbMatch.matchMovie(movie,tmdbSearchByTitle);
@@ -285,7 +394,7 @@
   function renderPlanCalendar(entries){
     const {y,m}=parseMonth(planState.month),days=new Date(y,m,0).getDate(),firstRaw=new Date(y,m-1,1).getDay(),first=firstRaw===0?6:firstRaw-1,today=localToday();els.planCalendar.innerHTML='';
     for(let i=0;i<first;i++){const blank=document.createElement('div');blank.className='plan-day blank';els.planCalendar.appendChild(blank)}
-    for(let d=1;d<=days;d++){const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cell=document.createElement('div');cell.className='plan-day'+(date===today?' today':'');cell.innerHTML=`<div class="plan-day-number">${d}</div><button class="plan-day-add" data-plan-day="${date}" title="安排影视">＋</button><div class="plan-day-movies"></div>`;const list=cell.querySelector('.plan-day-movies');entries.filter(x=>x.plan.plannedDate===date).forEach(({movie,plan})=>{const chip=document.createElement('div');chip.className=`plan-day-chip ${statusClass(plan.status)}`;chip.dataset.openDetail=movie.id;chip.title=`${movie.info.title} · ${statusText(plan.status)}`;const info=movie.info||{},directors=Array.isArray(info.directors)?info.directors.filter(Boolean):[],director=directors.length?directors.join(' / '):'导演未知',runtimeNum=Number(info.runtime),runtime=Number.isFinite(runtimeNum)&&runtimeNum>0?`${Math.round(runtimeNum)} 分钟`:'时长未知',posterUrl=String(info.posterUrl||'').trim();chip.classList.add('plan-rich-card');chip.dataset.planRichCard='1';chip.innerHTML=`<span class="plan-rich-poster">${posterUrl?`<img src="${escAttr(posterUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'✦'}</span><span class="plan-rich-copy"><span class="plan-rich-title">${esc(info.title||movie.info.title||'未命名影片')}</span><span class="plan-rich-director">${esc(director)}</span><span class="plan-rich-runtime">${esc(runtime)}</span></span>`;list.appendChild(chip)});els.planCalendar.appendChild(cell)}
+    for(let d=1;d<=days;d++){const date=`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`,cell=document.createElement('div');cell.className='plan-day'+(date===today?' today':'');cell.innerHTML=`<div class="plan-day-number">${d}</div><button class="plan-day-add" data-plan-day="${date}" title="安排影视" aria-label="为 ${date} 安排影视">＋</button><div class="plan-day-movies"></div>`;const list=cell.querySelector('.plan-day-movies');entries.filter(x=>x.plan.plannedDate===date).forEach(({movie,plan})=>{const chip=document.createElement('button');chip.type='button';chip.className=`plan-day-chip ${statusClass(plan.status)}`;chip.dataset.openDetail=movie.id;chip.title=`${movie.info.title} · ${statusText(plan.status)}`;const info=movie.info||{},directors=Array.isArray(info.directors)?info.directors.filter(Boolean):[],director=directors.length?directors.join(' / '):'导演未知',runtimeNum=Number(info.runtime),runtime=Number.isFinite(runtimeNum)&&runtimeNum>0?`${Math.round(runtimeNum)} 分钟`:'时长未知',posterUrl=String(info.posterUrl||'').trim();chip.classList.add('plan-rich-card');chip.dataset.planRichCard='1';chip.innerHTML=`<span class="plan-rich-poster">${posterUrl?`<img src="${escAttr(posterUrl)}" alt="" loading="lazy" referrerpolicy="no-referrer">`:'✦'}</span><span class="plan-rich-copy"><span class="plan-rich-title">${esc(info.title||movie.info.title||'未命名影片')}</span><span class="plan-rich-director">${esc(director)}</span><span class="plan-rich-runtime">${esc(runtime)}</span></span>`;list.appendChild(chip)});els.planCalendar.appendChild(cell)}
     const used=first+days,tail=(7-used%7)%7;for(let i=0;i<tail;i++){const blank=document.createElement('div');blank.className='plan-day blank';els.planCalendar.appendChild(blank)}
   }
   function renderPlanUnscheduled(entries){const list=entries.filter(x=>!x.plan.plannedDate&&x.plan.status!=='deferred');els.planUnscheduledCount.textContent=`${list.length} 部`;els.planUnscheduled.innerHTML=list.length?list.map(({movie})=>`<div class="unscheduled-item"><div><b>${esc(movie.info.title)}</b><span>${movie.info.runtime?movie.info.runtime+' 分钟':'时长未知'} · ${movie.personal?.rating!=null?'★ '+Number(movie.personal.rating).toFixed(1):'未评分'}</span></div><button data-schedule-id="${escAttr(movie.id)}">安排日期</button></div>`).join(''):'<div class="plan-empty" style="padding:18px 8px">这个月的计划都有日期了 ✦</div>'}
@@ -294,7 +403,7 @@
     if(!sorted.length){els.planPageList.innerHTML='<div class="plan-empty">这个月还没有影视作品进入轨道。<br><button data-plan-add-empty>＋ 安排第一部影视作品</button></div>';return}
     els.planPageList.innerHTML=sorted.map(({movie,plan})=>`<div class="plan-list-row"><div class="plan-list-movie"><div class="plan-list-poster">${movie.info.posterUrl?`<img src="${escAttr(movie.info.posterUrl)}" alt="${escAttr(movie.info.title)} 海报" loading="lazy">`:''}</div><div><b>${esc(movie.info.title)}</b><span>${movie.info.year||'年份未知'} · ${esc((movie.info.directors||[])[0]||'导演未知')}</span></div></div><input type="date" value="${escAttr(plan.plannedDate||'')}" data-plan-date-id="${escAttr(movie.id)}"><select data-plan-status-id="${escAttr(movie.id)}"><option value="planned" ${plan.status==='planned'?'selected':''}>计划中</option><option value="completed" ${plan.status==='completed'?'selected':''}>已完成</option><option value="deferred" ${plan.status==='deferred'?'selected':''}>已延期</option></select><div class="library-count">${movie.info.runtime?movie.info.runtime+' 分钟':'—'}</div><div class="plan-row-actions"><button data-open-detail="${escAttr(movie.id)}">详情</button><button data-plan-defer-id="${escAttr(movie.id)}">延期到下月</button><button class="remove" data-plan-remove-id="${escAttr(movie.id)}">移除</button></div></div>`).join('')
   }
-  function applyPlanView(){const cal=planState.view==='calendar';els.planCalendarWrap.classList.toggle('hidden',!cal);els.planSide.classList.toggle('hidden',!cal);els.planListPanel.classList.toggle('hidden',cal);els.planCalendarBtn.classList.toggle('active',cal);els.planListBtn.classList.toggle('active',!cal)}
+  function applyPlanView(){const cal=planState.view==='calendar';els.planCalendarWrap.classList.toggle('hidden',!cal);els.planSide.classList.toggle('hidden',!cal);els.planListPanel.classList.toggle('hidden',cal);els.planCalendarBtn.classList.toggle('active',cal);els.planListBtn.classList.toggle('active',!cal);els.planListBtn.setAttribute('aria-pressed',String(!cal));els.planCalendarBtn.setAttribute('aria-pressed',String(cal))}
   function openPlanMovieModal(prefillDate='',movieId=''){planState.prefillDate=prefillDate||'';const existing=new Set(planEntries(planState.month).map(x=>x.movie.id));let candidates=(appState.movies||[]).filter(m=>!existing.has(m.id)||m.id===movieId);if(!candidates.length){toastMsg('这个月你的收藏都已经加入计划了');return}els.planMovieSelect.innerHTML=candidates.map(m=>`<option value="${escAttr(m.id)}" ${m.id===movieId?'selected':''}>${esc(m.info.title)}${m.info.year?' · '+m.info.year:''}</option>`).join('');els.planMovieMonth.value=monthLabel(planState.month);els.planMovieDate.min=`${planState.month}-01`;const {y,m}=parseMonth(planState.month);els.planMovieDate.max=`${planState.month}-${String(new Date(y,m,0).getDate()).padStart(2,'0')}`;els.planMovieDate.value=prefillDate||'';els.planMovieModal.showModal()}
   function savePlanMovie(){const movie=appState.movies.find(m=>m.id===els.planMovieSelect.value);if(!movie)return;movie.plans=movie.plans||[];let p=getPlan(movie,planState.month);if(!p){p={month:planState.month,status:'planned',plannedDate:null};movie.plans.push(p)}p.status=p.status==='deferred'?'planned':p.status;p.plannedDate=els.planMovieDate.value||null;movie.updatedAt=new Date().toISOString();save();renderAll();renderPlanPage();els.planMovieModal.close();toastMsg(`《${movie.info.title}》已进入 ${monthLabel(planState.month)}`)}
   function deferPlan(movieId){const movie=appState.movies.find(m=>m.id===movieId),p=movie&&getPlan(movie,planState.month);if(!movie||!p)return;const next=shiftMonth(planState.month,1);p.status='deferred';p.movedTo=next;let np=getPlan(movie,next);if(!np){np={month:next,status:'planned',plannedDate:null,movedFrom:planState.month};movie.plans.push(np)}movie.updatedAt=new Date().toISOString();save();renderAll();renderPlanPage();toastMsg(`《${movie.info.title}》已延期到 ${monthLabel(next)}`)}
@@ -334,11 +443,54 @@
   function countValues(movies,getter){const map=new Map();movies.forEach(m=>{uniq(getter(m)||[]).forEach(v=>{if(v)map.set(v,(map.get(v)||0)+1)})});return [...map.entries()].map(([name,count])=>({name,count})).sort((a,b)=>b.count-a.count||String(a.name).localeCompare(String(b.name),'zh-Hans-CN'))}
   function renderRankList(el,rows){if(!rows.length){el.innerHTML='<div class="stats-empty">暂无数据</div>';return}const max=Math.max(1,...rows.map(x=>x.count));el.innerHTML=rows.slice(0,5).map(x=>`<div class="rank-row"><span title="${escAttr(x.name)}">${esc(x.name)}</span><div class="rank-track"><i style="width:${Math.round(x.count/max*100)}%"></i></div><b>${x.count}</b></div>`).join('')}
   function statsSummaryText(scope,rows,movies){const all=scope==='all',period=all?'全部历史':`${scope} 年`,sessions=rows.filter(x=>!isSeasonSourceWatch(x.movie,x.watch)),seasonMarks=rows.filter(x=>isSeasonSourceWatch(x.movie,x.watch)),ratings=sessions.map(x=>x.watch.rating).filter(x=>x!=null).map(Number),avg=ratings.length?ratings.reduce((a,b)=>a+b,0)/ratings.length:null,movieRows=sessions.filter(x=>x.movie.mediaType!=='tv'),duration=movieRows.filter(x=>Number(x.movie.info.runtime)>0),minutes=duration.reduce((n,x)=>n+Number(x.movie.info.runtime),0),dirs=countValues(movies,m=>m.info.directors||[]),tags=countValues(movies,m=>m.personal?.tags||[]),nine=new Set(sessions.filter(x=>x.watch.rating!=null&&Number(x.watch.rating)>=9).map(x=>x.movie.id)).size,movieCount=movies.filter(m=>m.mediaType!=='tv').length,tvCount=movies.filter(m=>m.mediaType==='tv').length;let rhythm='';if(all){const byYear=new Map();sessions.forEach(x=>{const y=String(x.watch.date||'').slice(0,4);if(/^\d{4}$/.test(y))byYear.set(y,(byYear.get(y)||0)+1)});const top=[...byYear.entries()].sort((a,b)=>b[1]-a[1])[0];if(top)rhythm=`${top[0]} 年是历史观看记录最密集的一年，共 ${top[1]} 次。`}else{const monthCounts=Array(12).fill(0);sessions.forEach(x=>{const m=Number(String(x.watch.date||'').slice(5,7));if(m>=1&&m<=12)monthCounts[m-1]++});const peak=Math.max(...monthCounts,0),peakMonth=peak?monthCounts.indexOf(peak)+1:null;if(peakMonth)rhythm=`${peakMonth} 月是这一年实际观看最密集的月份，共 ${peak} 次。`}return `${period}，你记录了 ${movies.length} 部不同影视作品（电影 ${movieCount} 部，剧集 ${tvCount} 部），共留下 ${sessions.length} 次观看${seasonMarks.length?`，另有 ${seasonMarks.length} 条豆瓣剧集分季标记`:''}。电影累计时长约 ${minutes>=60?(minutes/60).toFixed(1)+' 小时':minutes+' 分钟'}${duration.length<movieRows.length?`（另有 ${movieRows.length-duration.length} 条电影观看缺少片长）`:''}${avg!=null?`，平均评分 ${avg.toFixed(1)}`:''}。${nine?`其中有 ${nine} 部作品在实际观看记录中获得 9 分以上评价。`:''}${rhythm}${dirs[0]?`最常出现的主创/导演是 ${dirs[0].name}。`:''}${tags[0]?`最常出现的个人标签是「${tags[0].name}」。`:''}`}
+  els.radarPageGrid.addEventListener('toggle',event=>{
+    if(event.target.matches('details.radar-more')){
+      event.target.querySelector('summary').textContent=event.target.open?'收起':'展开推荐理由与简介';
+    }
+  },true);
+  $('statsMore').addEventListener('click',event=>{
+    const open=$('statsSummary').classList.toggle('expanded');
+    event.currentTarget.setAttribute('aria-expanded',String(open));
+    event.currentTarget.textContent=open?'收起':'展开其余 5 项';
+  });
+  $('matchMore').addEventListener('click',event=>{
+    const open=els.matchView.classList.toggle('show-scan-details');
+    event.currentTarget.setAttribute('aria-expanded',String(open));
+    event.currentTarget.textContent=open?'收起详情':'扫描详情';
+  });
+  // Re-evaluate after content updates and resizes, including a cached view becoming visible.
+  const panRegions=document.querySelectorAll('[data-pan-hint]');
+  function updatePanHint(region){
+    const hint=$(region.dataset.panHint);
+    const overflow=region.clientWidth>0&&region.scrollWidth>region.clientWidth+1;
+    hint.hidden=!overflow;
+    if(overflow){
+      region.tabIndex=0;
+      region.setAttribute('aria-describedby',hint.id);
+    }else{
+      region.removeAttribute('tabindex');
+      region.removeAttribute('aria-describedby');
+    }
+  }
+  const panObserver=new ResizeObserver(entries=>entries.forEach(entry=>updatePanHint(entry.target)));
+  for(const region of panRegions){
+    panObserver.observe(region);
+    new MutationObserver(()=>updatePanHint(region)).observe(region,{childList:true,subtree:true});
+    region.addEventListener('keydown',event=>{
+      if(event.target!==region||region.tabIndex!==0) return;
+      const step=Math.max(80,Math.round(region.clientWidth*.75));
+      const moves={ArrowLeft:-step,ArrowRight:step,Home:-region.scrollWidth,End:region.scrollWidth};
+      if(!Object.hasOwn(moves,event.key)) return;
+      event.preventDefault();
+      region.scrollBy({left:moves[event.key],behavior:'instant'});
+    });
+  }
   function renderStatsPage(){
     const years=statsYears(),validScopes=new Set(['all',...years.map(String)]);if(!validScopes.has(String(statsState.year)))statsState.year=String(NOW_YEAR);els.statsYear.innerHTML=`<option value="all" ${statsState.year==='all'?'selected':''}>全部</option>`+years.map(y=>`<option value="${y}" ${String(statsState.year)===String(y)?'selected':''}>${y} 年</option>`).join('');const scope=String(statsState.year),all=scope==='all',rows=statsRows(scope),sessions=rows.filter(x=>!isSeasonSourceWatch(x.movie,x.watch)),seasonMarks=rows.filter(x=>isSeasonSourceWatch(x.movie,x.watch)),movies=statsMoviesForRows(rows),ratings=sessions.map(x=>x.watch.rating).filter(x=>x!=null).map(Number),durationRows=sessions.filter(x=>x.movie.mediaType!=='tv'),countedDuration=durationRows.filter(x=>Number(x.movie.info.runtime)>0),scopeMinutes=countedDuration.reduce((n,x)=>n+Number(x.movie.info.runtime),0),missingDuration=durationRows.length-countedDuration.length,avg=ratings.length?ratings.reduce((a,b)=>a+b,0)/ratings.length:null,nine=new Set(sessions.filter(x=>x.watch.rating!=null&&Number(x.watch.rating)>=9).map(x=>x.movie.id)).size;const byMovie={};sessions.forEach(x=>byMovie[x.movie.id]=(byMovie[x.movie.id]||0)+1);const rewatch=Object.values(byMovie).reduce((n,c)=>n+Math.max(0,c-1),0);
     els.statsFilmCount.textContent=movies.length;els.statsMovieCount.textContent=movies.filter(m=>m.mediaType!=='tv').length;els.statsTvCount.textContent=movies.filter(m=>m.mediaType==='tv').length;els.statsSessionCount.textContent=sessions.length;if(els.statsSeasonMarks)els.statsSeasonMarks.textContent=seasonMarks.length;els.statsTotalHours.textContent=scopeMinutes>=60?`${Math.floor(scopeMinutes/60)}h ${scopeMinutes%60}m`:`${scopeMinutes}m`;if(els.statsTotalHoursNote)els.statsTotalHoursNote.textContent=`${all?'全历史':scope+' 年'} · 已统计 ${countedDuration.length} 条${missingDuration?` · ${missingDuration} 条缺片长`:''}`;els.statsAvgRating.textContent=avg!=null?avg.toFixed(1):'—';els.statsNinePlus.textContent=nine;els.statsRewatch.textContent=rewatch;
     if(all){const yCounts=new Map();sessions.forEach(x=>{const y=String(x.watch.date||'').slice(0,4);if(/^\d{4}$/.test(y))yCounts.set(y,(yCounts.get(y)||0)+1)});const series=[...yCounts.entries()].sort((a,b)=>Number(a[0])-Number(b[0])).slice(-12),max=Math.max(1,...series.map(x=>x[1]));els.statsMonthlyChart.style.gridTemplateColumns=`repeat(${Math.max(1,series.length)},1fr)`;els.statsMonthlyChart.innerHTML=series.length?series.map(([y,c])=>`<div class="stats-month-col"><div class="stats-month-bars"><em>${c} 次</em><i style="height:${Math.max(c?7:2,Math.round(c/max*100))}%"></i></div><span>${esc(y)}</span></div>`).join(''):'<div class="stats-empty" style="grid-column:1/-1">暂无历史观看记录</div>';els.statsYearCompare.textContent=`全部历史 · ${sessions.length} 次实际观看`;els.statsPaceTitle.textContent='历年观影节奏';els.statsPaceLegend.textContent='最近 12 个有记录年份'}else{const curr=Array(12).fill(0);sessions.forEach(x=>{const m=Number(String(x.watch.date||'').slice(5,7));if(m>=1&&m<=12)curr[m-1]++});const max=Math.max(1,...curr);els.statsMonthlyChart.style.gridTemplateColumns='repeat(12,1fr)';els.statsMonthlyChart.innerHTML=curr.map((c,i)=>`<div class="stats-month-col"><div class="stats-month-bars"><em>${c} 次</em><i style="height:${Math.max(c?7:2,Math.round(c/max*100))}%"></i></div><span>${i+1}月</span></div>`).join('');els.statsYearCompare.textContent=`${scope} 年 · ${sessions.length} 次实际观看`;els.statsPaceTitle.textContent='年度观影节奏';els.statsPaceLegend.textContent='所选年份'}
     const bins=[{label:'9.0–10',color:'#f4c96b',fn:v=>v>=9},{label:'8.0–8.9',color:'#a87cff',fn:v=>v>=8&&v<9},{label:'7.0–7.9',color:'#6587ed',fn:v=>v>=7&&v<8},{label:'7分以下',color:'rgba(127,140,173,.55)',fn:v=>v<7}],counts=bins.map(b=>ratings.filter(b.fn).length),rated=Math.max(1,ratings.length),p9=counts[0]/rated*100,p8=counts[1]/rated*100,p7=counts[2]/rated*100;els.statsRatingDonut.style.setProperty('--p9',p9);els.statsRatingDonut.style.setProperty('--p8',p8);els.statsRatingDonut.style.setProperty('--p7',p7);els.statsDonutAvg.textContent=avg!=null?avg.toFixed(1):'—';els.statsRatedCount.textContent=`${ratings.length} 条实际观看评分`;els.statsRatingLegend.innerHTML=bins.map((b,i)=>`<div class="donut-legend-row"><i class="donut-dot" style="background:${b.color}"></i><span>${b.label}</span><b>${counts[i]}</b></div>`).join('');
+    $('statsSummary').classList.toggle('long-values',[...$('statsSummary').querySelectorAll('b')].some(b=>b.textContent.length>(b.id==='statsTotalHours'?9:5)));
     const dirs=countValues(movies,m=>m.info.directors||[]),topRated=sessions.filter(x=>x.watch.rating!=null).slice().sort((a,b)=>Number(b.watch.rating)-Number(a.watch.rating)||String(b.watch.date||'').localeCompare(String(a.watch.date||'')))[0];let peakLabel='—',peakSmall='暂无观看记录';if(all){const byYear=new Map();sessions.forEach(x=>{const y=String(x.watch.date||'').slice(0,4);if(/^\d{4}$/.test(y))byYear.set(y,(byYear.get(y)||0)+1)});const peak=[...byYear.entries()].sort((a,b)=>b[1]-a[1])[0];if(peak){peakLabel=peak[0]+' 年';peakSmall=peak[1]+' 次观看'}}else{const curr=Array(12).fill(0);sessions.forEach(x=>{const m=Number(String(x.watch.date||'').slice(5,7));if(m>=1&&m<=12)curr[m-1]++});const n=Math.max(...curr,0),pm=n?curr.indexOf(n)+1:null;if(pm){peakLabel=pm+' 月';peakSmall=n+' 次观看'}}els.statsInsights.innerHTML=`<div class="stats-insight"><span>${all?'最密集年份':'最密集月份'}</span><b>${peakLabel}</b><small>${peakSmall}</small></div><div class="stats-insight"><span>最高评分</span><b>${topRated?esc(topRated.movie.info.title):'—'}</b><small>${topRated?'★ '+Number(topRated.watch.rating).toFixed(1):'暂无评分'}</small></div><div class="stats-insight"><span>最常见主创</span><b>${dirs[0]?esc(dirs[0].name):'—'}</b><small>${dirs[0]?dirs[0].count+' 部作品':'暂无数据'}</small></div>`;
     els.statsInsightsTitle.textContent=all?'历史观看的三个坐标':'这一年的三个坐标';els.statsPreferenceNote.textContent=all?'按全部历史看过的不同影视作品统计':'按本年度看过的不同影视作品统计';els.statsTopTitle.textContent=all?'历史高分影视':'年度高分影视';els.statsTopNote.textContent=all?'按全部实际观看评分':'按当年实际观看评分';els.statsSummaryTitle.textContent=all?'历史影视摘要':'年度影视摘要';
     renderRankList(els.statsDirectors,dirs);renderRankList(els.statsCountries,countValues(movies,m=>m.info.countries||[]));renderRankList(els.statsGenres,countValues(movies,m=>m.info.genres||[]));renderRankList(els.statsTags,countValues(movies,m=>m.personal?.tags||[]));
@@ -359,7 +511,13 @@
     const r=m.radar||{},publicScore=publicScoreFor(m);els.detailRadarBadge.textContent='大众口碑';els.detailRadarDate.textContent='';els.detailPublicScore.textContent=publicDisplay(m).text.replace(/^★ /,'');els.detailPublicScore.title=publicDisplay(m).title;els.detailMatchScore.textContent='';els.detailRadarReason.textContent='';const publicStars=$('detailPublicStars'),publicFilled=publicScore==null?0:Math.max(1,Math.round(Number(publicScore)/2));if(publicStars)publicStars.textContent='★★★★★'.slice(0,publicFilled)+'☆☆☆☆☆'.slice(publicFilled);
     renderWatchHistory(m,history);renderRelated(m);refreshPublicScore(m,renderDetail);
   }
-  function renderWatchHistory(m,history){els.detailWatchList.innerHTML='';if(!history.length){els.detailWatchList.innerHTML='<div class="watch-empty">还没有观影记录。看完之后，把这一晚留在这里。</div>'}else history.forEach((w,i)=>{const seasonMark=isSeasonSourceWatch(m,w),el=document.createElement('div');el.className='watch-entry';el.innerHTML=`<div class="watch-date">${esc(formatDate(w.date))}</div><div><div class="watch-rating">${w.rating!=null?'★ '+Number(w.rating).toFixed(1):'未评分'}${seasonMark?` · 第 ${w.sourceSeason} 季`:''}</div><div class="watch-copy">${seasonMark?'豆瓣分季标记':esc(w.venue||'未记录观影场景')}${w.note?`<br>${esc(w.note)}`:''}</div></div><button title="删除这条记录" data-delete-watch="${i}">×</button>`;els.detailWatchList.appendChild(el)});
+  function watchNote(note){
+    if(!note) return '';
+    const characters=Array.from(String(note));
+    if(characters.length<=72) return `<p>${esc(note)}</p>`;
+    return `<details class="watch-note"><summary><span>${esc(characters.slice(0,72).join(''))}…</span><b>展开笔记</b></summary><p>${esc(note)}</p></details>`;
+  }
+  function renderWatchHistory(m,history){els.detailWatchList.innerHTML='';if(!history.length){els.detailWatchList.innerHTML='<div class="watch-empty">还没有观影记录。看完之后，把这一晚留在这里。</div>'}else history.forEach((w,i)=>{const seasonMark=isSeasonSourceWatch(m,w),el=document.createElement('div');el.className='watch-entry';el.innerHTML=`<div class="watch-date">${esc(formatDate(w.date))}</div><div><div class="watch-rating">${w.rating!=null?'★ '+Number(w.rating).toFixed(1):'未评分'}${seasonMark?` · 第 ${w.sourceSeason} 季`:''}</div><div class="watch-copy">${seasonMark?'豆瓣分季标记':esc(w.venue||'未记录观影场景')}${watchNote(w.note)}</div></div><button title="删除这条记录" data-delete-watch="${i}">×</button>`;els.detailWatchList.appendChild(el)});
     const sessions=history.filter(w=>!isSeasonSourceWatch(m,w)),seasonMarks=history.filter(w=>isSeasonSourceWatch(m,w));els.detailWatchCount.textContent=sessions.length+(seasonMarks.length?` + ${seasonMarks.length}季标记`:'');const asc=[...history].filter(w=>w.date).sort((a,b)=>String(a.date||'9999').localeCompare(String(b.date||'9999')));els.detailFirstWatch.textContent=asc[0]?.date?String(asc[0].date).slice(0,10):'—';els.detailTotalMinutes.textContent=m.mediaType==='tv'?'—':(m.info.runtime||0)*sessions.length;const ratings=sessions.slice().reverse().map(x=>x.rating).filter(x=>x!=null);els.detailTrend.innerHTML=ratings.length?ratings.map(v=>`<div class="trend-bar" style="height:${Math.max(12,Number(v)*9)}%"><span>${Number(v).toFixed(1)}</span></div>`).join(''):'<div class="watch-empty" style="width:100%">暂无实际观看评分趋势</div>';
   }
   function renderRelated(m){const tags=new Set(m.personal?.tags||[]),dirs=new Set(m.info.directors||[]);const related=(appState.movies||[]).filter(x=>x.id!==m.id).map(x=>({m:x,score:(x.personal?.tags||[]).filter(t=>tags.has(t)).length*2+(x.info.directors||[]).filter(d=>dirs.has(d)).length*3})).filter(x=>x.score>0).sort((a,b)=>b.score-a.score||(b.m.personal?.rating||0)-(a.m.personal?.rating||0)).slice(0,4);els.detailRelated.innerHTML=(related.length?related.map(({m:x})=>`<article class="related-card" data-related-id="${escAttr(x.id)}"><div class="related-poster">${x.info.posterUrl?`<img src="${escAttr(x.info.posterUrl)}" alt="${escAttr(x.info.title)} 海报" loading="lazy">`:''}</div><div class="related-body"><div class="related-title">${esc(x.info.title)}</div><div class="related-meta">${x.info.year||'年份未知'} · ${esc((x.info.directors||[])[0]||'导演未知')}</div><div class="related-score">${x.personal?.rating!=null?'★ '+x.personal.rating.toFixed(1):'未评分'}</div></div></article>`).join(''):'<div class="watch-empty" style="grid-column:1/-1">暂无足够的关联收藏</div>')}
@@ -413,7 +571,7 @@
   function renderRadarPage(){
     const all=radarItems(),rows=radarFiltered();els.radarTotal.textContent=all.length;els.radarStrong.textContent=all.filter(r=>!r.ignored&&((r.match||0)>=93||r.badge==='强烈推荐')).length;els.radarHigh.textContent=all.filter(r=>!r.ignored&&(r.public||0)>=9).length;els.radarCollected.textContent=all.filter(r=>findMovieForRadar(r)).length;
     document.querySelectorAll('[data-radar-tab]').forEach(b=>b.classList.toggle('active',b.dataset.radarTab===radarState.tab));els.radarPageGrid.innerHTML='';els.radarEmpty.classList.toggle('hidden',rows.length>0);
-    rows.forEach((r,i)=>{const m=findMovieForRadar(r),planned=m&&getPlan(m,CURRENT_MONTH),card=document.createElement('article');card.className='radar-result-card'+(r.ignored?' ignored':'');const art=r.posterUrl?`<img src="${escAttr(r.posterUrl)}" alt="${escAttr(r.title)} 海报" loading="lazy">`:`<div class="poster-name">${esc(r.title)}</div>`;card.innerHTML=`<div class="radar-result-poster ${escAttr(r.poster||('p'+((i%4)+1)))}">${art}<span class="radar-result-badge ${escAttr(r.kind||'focus')}">${esc(r.ignored?'已忽略':r.badge)}</span></div><div class="radar-result-body"><div class="radar-result-title">${esc(r.title)}</div><div class="radar-result-meta">${esc(r.releaseDate?`${r.releaseDate} · ${r.source}`:(r.meta||r.source||'电影雷达'))}</div><div class="radar-score-row"><div class="radar-score-box public" title="推荐生成时的评分快照"><span>推荐快照</span><b>${r.public!=null?'★ '+Number(r.public).toFixed(1):'—'}</b></div><div class="radar-score-box match"><span>与你匹配</span><b>${r.match!=null?`${Math.round(r.match)}%`:'—'}</b></div></div><div class="radar-reason">${esc(r.reason)}</div><div class="radar-card-actions">${m?`<button class="success" data-radar-detail="${escAttr(r.id)}">已收藏 · 查看详情</button>`:`<button data-radar-collect="${escAttr(r.id)}">＋ 收藏</button>`}<button ${planned?'class="success"':''} data-radar-plan="${escAttr(r.id)}">${planned?'✓ 已在本月计划':'＋ 加入计划'}</button><button class="wide ${r.ignored?'success':'muted'}" data-radar-ignore="${escAttr(r.id)}">${r.ignored?'恢复关注':'忽略这次推荐'}</button></div></div>`;els.radarPageGrid.appendChild(card)});
+    rows.forEach((r,i)=>{const m=findMovieForRadar(r),planned=m&&getPlan(m,CURRENT_MONTH),card=document.createElement('article');card.className='radar-result-card'+(r.ignored?' ignored':'');const art=r.posterUrl?`<img src="${escAttr(r.posterUrl)}" alt="${escAttr(r.title)} 海报" loading="lazy">`:`<div class="poster-name">${esc(r.title)}</div>`;card.innerHTML=`<div class="radar-result-poster ${escAttr(r.poster||('p'+((i%4)+1)))}">${art}</div><div class="radar-result-body"><div class="radar-result-title">${esc(r.title)}</div><div class="radar-result-meta"><span class="radar-result-badge ${escAttr(r.kind||'focus')}">${esc(r.ignored?'已忽略':r.badge)}</span> ${esc(r.releaseDate?`${r.releaseDate} · ${r.source}`:(r.meta||r.source||'电影雷达'))}</div><div class="radar-score-row"><div class="radar-score-box public" title="推荐生成时的评分快照"><span>推荐快照</span><b>${r.public!=null?'★ '+Number(r.public).toFixed(1):'—'}</b></div><div class="radar-score-box match"><span>与你匹配</span><b>${r.match!=null?`${Math.round(r.match)}%`:'—'}</b></div></div><div class="radar-card-actions">${m?`<button class="success" data-radar-detail="${escAttr(r.id)}">已收藏 · 查看详情</button>`:`<button data-radar-collect="${escAttr(r.id)}">＋ 收藏</button>`}<button ${planned?'class="success"':''} data-radar-plan="${escAttr(r.id)}">${planned?'✓ 已在本月计划':'＋ 加入计划'}</button><button class="wide ${r.ignored?'success':'muted'}" data-radar-ignore="${escAttr(r.id)}">${r.ignored?'恢复关注':'忽略这次推荐'}</button></div><div class="radar-summary"><div class="radar-reason">${esc(r.reason||'')}</div><details class="radar-more"><summary>展开推荐理由与简介</summary><p class="radar-why">${esc(r.reason||'')}</p><p class="radar-overview"></p></details></div></div>`;els.radarPageGrid.appendChild(card)});
     const tags=radarTasteTags();els.radarTasteTags.innerHTML=tags.length?tags.map(t=>`<span>${esc(t)}</span>`).join(''):'<span>暂无足够个人标签</span>';const active=all.filter(r=>!r.ignored&&isCurrentWeek(r.discoveredAt)),pulse=Math.min(100,Math.round(active.length/12*100));els.radarPulseBar.style.width=pulse+'%';els.radarPulseCopy.textContent=active.length?`本周捕捉到 ${active.length} 部真实雷达信号，其中 ${active.filter(r=>(r.match||0)>=90).length} 部与你高度匹配。`:'本周还没有雷达信号。';const signals=[['90%+ 高匹配',active.filter(r=>(r.match||0)>=90).length],['9.0+ 高口碑',active.filter(r=>(r.public||0)>=9).length],['即将上映',active.filter(r=>r.category==='upcoming').length]];els.radarSignalList.innerHTML=signals.map(([k,v])=>`<div class="radar-side-item"><span>${esc(k)}</span><b>${v}</b></div>`).join('');
   }
   function radarPreferenceGenreNames(){const counts=new Map();for(const m of (appState.movies||[])){const weight=(m.personal?.favorite?3:0)+(Number(m.personal?.rating)>=9?3:Number(m.personal?.rating)>=8?1:0);if(!weight)continue;for(const g of (m.info?.genres||[]))counts.set(g,(counts.get(g)||0)+weight)}return [...counts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,10).map(x=>x[0])}
@@ -551,7 +709,17 @@
       enter(id){if(!appState.movies.some(movie=>movie.id===id))return false;detailState.movieId=id;detailState.detachedMovie=null;return true},
       fallback:'library'
     },
-    passthrough:['external-preview/','radar-preview/']
+    passthrough:['external-preview/','radar-preview/'],
+    onNavigate({name,previous,element}){
+      if(name!=='library'&&$('batchSelection').open) $('batchSelection').close();
+      if(!previous) return;
+      window.scrollTo({top:0,left:0,behavior:'instant'});
+      const heading=element.querySelector('h2, #detailTitle');
+      if(heading){
+        heading.tabIndex=-1;
+        heading.focus({preventScroll:true});
+      }
+    }
   });
   function setView(name,options){return router.navigate(name,options)}
   function renderAll(){renderMetrics();renderRadar();renderRecent();renderPlan();renderRandom();renderMonthInsight();renderLibrary();if(els.matchView&&!els.matchView.classList.contains('hidden'))renderMatchCenter();if(!els.radarView.classList.contains('hidden'))renderRadarPage();if(!els.planView.classList.contains('hidden'))renderPlanPage();if(!els.watchedView.classList.contains('hidden'))renderWatchedPage();if(!els.statsView.classList.contains('hidden'))renderStatsPage();if(detailState.movieId&&!els.detailView.classList.contains('hidden'))renderDetail();if(els.settingsView&&!els.settingsView.classList.contains('hidden'))renderSettings()}
@@ -571,7 +739,13 @@
     const fav=e.target.closest('[data-favorite-id]');if(fav){const m=appState.movies.find(x=>x.id===fav.dataset.favoriteId);if(m){const favorite=!m.personal?.favorite;stateActions.setFavorite(m.id,favorite);renderLibrary();toastMsg(favorite?'已点亮收藏星标':'已取消星标')}return}
     const ed=e.target.closest('[data-edit-id]');if(ed){openMovieModal(ed.dataset.editId);return}
     const cyc=e.target.closest('[data-cycle-status]');if(cyc){const m=appState.movies.find(x=>x.id===cyc.dataset.cycleStatus);if(m)cycleStatus(m);return}
-    const sel=e.target.closest('[data-select-id]');if(sel){if(sel.checked)libraryState.selected.add(sel.dataset.selectId);else libraryState.selected.delete(sel.dataset.selectId);updateBatchBar();return}
+    const sel=e.target.closest('[data-select-id]');
+    if(sel){
+      if(!canSelect()||sel.disabled||!els.libraryGrid.contains(sel)||!libraryState.pageIds.has(sel.dataset.selectId)) return;
+      if(sel.checked) libraryState.selected.add(sel.dataset.selectId);
+      else libraryState.selected.delete(sel.dataset.selectId);
+      updateBatchBar();return
+    }
     const favRadar=e.target.closest('[data-fav-radar]');if(favRadar){const r=radarItems().find(x=>x.title===favRadar.dataset.favRadar);if(r){collectRadarItem(r);toastMsg(`已将《${r.title}》加入收藏`)}return}
     const planRadar=e.target.closest('[data-plan-radar]');if(planRadar){const r=radarItems().find(x=>x.title===planRadar.dataset.planRadar);if(r){collectRadarItem(r,{plan:true});toastMsg(`已将《${r.title}》加入本月计划`)}return}
     const radarTab=e.target.closest('[data-radar-tab]');if(radarTab){radarState.tab=radarTab.dataset.radarTab;renderRadarPage();return}
@@ -584,7 +758,7 @@
     const defer=e.target.closest('[data-plan-defer-id]');if(defer){deferPlan(defer.dataset.planDeferId);return}
     const remove=e.target.closest('[data-plan-remove-id]');if(remove){if(confirm('从这个月的计划中移除这部作品？'))removePlan(remove.dataset.planRemoveId);return}
     const emptyAdd=e.target.closest('[data-plan-add-empty]');if(emptyAdd){openPlanMovieModal();return}
-    const bs=e.target.closest('[data-batch-status]');if(bs){for(const id of libraryState.selected){const m=appState.movies.find(x=>x.id===id);if(m){m.personal.status=bs.dataset.batchStatus;if(m.personal.status==='watched'&&!m.watchHistory.length)m.watchHistory=[{date:localToday(),rating:m.personal.rating,note:'',venue:''}];m.updatedAt=new Date().toISOString()}}save();renderAll();toastMsg('批量状态已更新');return}
+
   });
   document.addEventListener('change',e=>{
     const d=e.target.closest('[data-plan-date-id]');if(d){const m=appState.movies.find(x=>x.id===d.dataset.planDateId),p=m&&getPlan(m,planState.month);if(p){p.plannedDate=d.value||null;m.updatedAt=new Date().toISOString();save();renderAll();renderPlanPage();toastMsg('计划日期已更新')}return}
@@ -594,12 +768,62 @@
   [els.libKeyword,els.libMediaType,els.libYear,els.libDirector,els.libCountry,els.libStatus,els.libTag,els.libPlan,els.libSort].forEach(el=>el.addEventListener('input',()=>{libraryState.page=1;renderLibrary()}));els.libRatingOp.addEventListener('change',()=>{syncRatingFilterUI();libraryState.page=1;renderLibrary()});els.libRatingScore.addEventListener('input',()=>{libraryState.page=1;renderLibrary()});syncRatingFilterUI();
   els.libFirstPage.addEventListener('click',()=>goLibraryPage(1));els.libPrevPage.addEventListener('click',()=>goLibraryPage(libraryState.page-1));els.libNextPage.addEventListener('click',()=>goLibraryPage(libraryState.page+1));els.libLastPage.addEventListener('click',()=>goLibraryPage(Math.ceil(getFilteredMovies().length/libraryState.pageSize)));
   els.libPageNumbers.addEventListener('click',e=>{const b=e.target.closest('[data-library-page]');if(b)goLibraryPage(Number(b.dataset.libraryPage))});
+  window.addEventListener('cineverse:account-change',()=>{
+    if(libraryState.multi){resetSelection();renderLibrary()}
+  });
+  els.libraryEmpty.addEventListener('click',event=>{
+    const action=event.target.closest('[data-library-action]')?.dataset.libraryAction;
+    if(action&&onLibraryPage()) $(action)?.click();
+  });
+  els.multiBtn.addEventListener('click',()=>{
+    if(!onLibraryPage()) return;
+    if(libraryState.multi) resetSelection();
+    else {libraryState.multi=true;libraryState.selectionContext=libraryContext()}
+    renderLibrary();
+  });
+  els.batchCancel.addEventListener('click',()=>{
+    if(!onLibraryPage()) return;
+    resetSelection();renderLibrary();
+    (els.multiBtn.getClientRects().length?els.multiBtn:$('libraryMoreBtn'))?.focus({preventScroll:true});
+  });
+  els.batchSelectShown.addEventListener('click',()=>{
+    if(!canSelect()) return;
+    libraryState.pageIds.forEach(id=>libraryState.selected.add(id));
+    renderLibrary();
+  });
+  els.batchBar.querySelectorAll('[data-batch-status]').forEach(button=>{
+    button.addEventListener('click',()=>applyBatch(button.dataset.batchStatus));
+  });
+  els.batchPlan.addEventListener('click',()=>applyBatch('plan'));
+  els.batchCount.addEventListener('click',()=>{
+    if(!canSelect()||!libraryState.selected.size) return;
+    renderSelection();$('batchSelection').showModal();
+  });
+  $('batchClose').addEventListener('click',()=>$('batchSelection').close());
+  $('batchClear').addEventListener('click',()=>{
+    if(!canSelect()) return;
+    libraryState.selected.clear();renderLibrary();
+  });
+  $('batchItems').addEventListener('click',event=>{
+    const button=event.target.closest('[data-unselect]');
+    if(!canSelect()||!button) return;
+    const index=[...$('batchItems').querySelectorAll('button')].indexOf(button);
+    libraryState.selected.delete(button.dataset.unselect);renderLibrary();
+    const buttons=$('batchItems').querySelectorAll('button');
+    (buttons[index]||buttons[buttons.length-1])?.focus();
+  });
+  const dock=document.querySelector('.sidebar');
+  function updateDockSpace(){
+    const dockHeight=matchMedia('(max-width:680px)').matches?dock.offsetHeight:0;
+    document.documentElement.style.setProperty('--dock-height',dockHeight+'px');
+    els.libraryView.style.setProperty('--batch-height',els.batchBar.offsetHeight+'px');
+  }
+  const dockObserver=new ResizeObserver(updateDockSpace);
+  dockObserver.observe(dock);
+  dockObserver.observe(els.batchBar);
+  window.addEventListener('resize',updateDockSpace);
   els.cardViewBtn.addEventListener('click',()=>{libraryState.view='card';els.cardViewBtn.classList.add('active');els.listViewBtn.classList.remove('active');renderLibrary()});
   els.listViewBtn.addEventListener('click',()=>{libraryState.view='list';els.listViewBtn.classList.add('active');els.cardViewBtn.classList.remove('active');renderLibrary()});
-  els.multiBtn.addEventListener('click',()=>{libraryState.multi=!libraryState.multi;if(!libraryState.multi)libraryState.selected.clear();renderLibrary()});
-  els.batchCancel.addEventListener('click',()=>{libraryState.multi=false;libraryState.selected.clear();renderLibrary()});
-  els.batchSelectShown.addEventListener('click',()=>{const {pageMovies}=libraryPageData();pageMovies.forEach(m=>libraryState.selected.add(m.id));renderLibrary()});
-  els.batchPlan.addEventListener('click',()=>{for(const id of libraryState.selected){const m=appState.movies.find(x=>x.id===id);if(m&&!hasPlan(m))m.plans.push({month:CURRENT_MONTH,status:'planned'})}save();renderAll();toastMsg(`已批量加入 ${monthLabel(CURRENT_MONTH)} 月度计划`)});
   els.clearLibFilters.addEventListener('click',clearFilters);els.bulkAddTitlesBtn.addEventListener('click',openBulkAddTitles);els.bulkAddTitlesClose.addEventListener('click',()=>els.bulkAddTitlesDialog.close());els.bulkAddTitlesCancel.addEventListener('click',()=>els.bulkAddTitlesDialog.close());els.bulkAddTitlesOnly.addEventListener('click',addBulkTitles);els.bulkAddTitlesMatch.addEventListener('click',addBulkTitlesAutoMatch);els.addMovieBtn.addEventListener('click',()=>openMovieModal());els.quickAdd.addEventListener('click',()=>openMovieModal());
   els.batchTmdbBtn.addEventListener('click',()=>{setView('match');setTimeout(()=>runMatchCenterScan(),0)});
   els.matchStartScan.addEventListener('click',()=>runMatchCenterScan());els.matchPauseResume.addEventListener('click',()=>{if(matchCenterState.running){matchCenterState.stop=true;els.matchPauseResume.disabled=true;els.matchPauseResume.textContent='正在暂停…'}else if(appState.tmdbMatchCenter?.paused&&(appState.tmdbMatchCenter?.resumeIds||[]).length){runMatchCenterScan({confirmStart:false,resume:true})}});
@@ -624,7 +848,18 @@
   els.planPrevMonth.addEventListener('click',()=>{planState.month=shiftMonth(planState.month,-1);renderPlanPage()});
   els.planNextMonth.addEventListener('click',()=>{planState.month=shiftMonth(planState.month,1);renderPlanPage()});
   els.planToday.addEventListener('click',()=>{planState.month=CURRENT_MONTH;renderPlanPage()});
-  els.planCalendarBtn.addEventListener('click',()=>{planState.view='calendar';applyPlanView()});els.planListBtn.addEventListener('click',()=>{planState.view='list';applyPlanView()});
+  function choosePlanView(view){
+    planState.view=planPreference=view;
+    try {localStorage.setItem(planViewKey,view)} catch {}
+    applyPlanView();
+  }
+  els.planCalendarBtn.addEventListener('click',()=>choosePlanView('calendar'));
+  els.planListBtn.addEventListener('click',()=>choosePlanView('list'));
+  phoneLayout.addEventListener('change',()=>{
+    if(planPreference) return;
+    planState.view=phoneLayout.matches?'list':'calendar';
+    applyPlanView();
+  });
   els.planAddMovie.addEventListener('click',()=>openPlanMovieModal());els.planMovieModalClose.addEventListener('click',()=>els.planMovieModal.close());els.planMovieCancel.addEventListener('click',()=>els.planMovieModal.close());els.planMovieForm.addEventListener('submit',e=>{e.preventDefault();savePlanMovie()});
   els.detailBack.addEventListener('click',()=>setView('library'));
   els.detailFavorite.addEventListener('click',()=>{const m=currentDetailMovie();if(!m)return;const favorite=!m.personal?.favorite;stateActions.setFavorite(m.id,favorite);renderAll();renderDetail();toastMsg(favorite?'已点亮收藏星标':'已取消星标')});
